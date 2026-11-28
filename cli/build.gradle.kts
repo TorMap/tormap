@@ -59,7 +59,7 @@ application {
 }
 
 // The version is compiled in, so `tormap --version` and the User-Agent header work in native images too
-val generateVersion by tasks.registering {
+val generateVersion = tasks.register("generateVersion") {
     val outputDirectory = layout.buildDirectory.dir("generated/version")
     val projectVersion = project.version.toString()
     inputs.property("version", projectVersion)
@@ -85,7 +85,7 @@ tasks.test {
  * The CLI uses no reflection or dynamic proxies, so native-image needs no reachability metadata. Its only resource,
  * the service provider in META-INF/services (the name resolver of LocalDns.kt), is included from the classpath.
  */
-val nativeCompile by tasks.registering(Exec::class) {
+val nativeCompile = tasks.register<Exec>("nativeCompile") {
     group = "build"
     description = "Builds a native binary with GraalVM native-image"
     val jar = tasks.jar
@@ -143,7 +143,7 @@ val nativeCompile by tasks.registering(Exec::class) {
 }
 
 // Kotlin code style (https://pinterest.github.io/ktlint/), part of `check`. ./gradlew ktlintFormat fixes most findings.
-val ktlint: Configuration by configurations.creating {
+val ktlint: Configuration = configurations.create("ktlint") {
     // ktlint still asks for logback 1.3.x, which has known advisories, so it gets the patched line
     resolutionStrategy.eachDependency {
         if (requested.group == "ch.qos.logback") {
