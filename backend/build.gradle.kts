@@ -241,7 +241,7 @@ tasks.processResources {
 
 // Fuzz targets for Jazzer in src/fuzz, built and run on a schedule by ClusterFuzzLite (see .clusterfuzzlite/).
 // The Jazzer API jar comes with the fuzzing image (-PjazzerApi=<path>), so it is not a project dependency.
-val fuzz: SourceSet by sourceSets.creating {
+val fuzz: SourceSet = sourceSets.create("fuzz") {
     // Only the classes: the resources include the IP lookup databases, which the fuzz targets don't need
     compileClasspath += sourceSets.main.get().output.classesDirs
     runtimeClasspath += sourceSets.main.get().output.classesDirs
@@ -361,7 +361,7 @@ jib {
 }
 
 // Kotlin code style (https://pinterest.github.io/ktlint/), part of `check`. ./gradlew ktlintFormat fixes most findings.
-val ktlint: Configuration by configurations.creating {
+val ktlint: Configuration = configurations.create("ktlint") {
     // Spring's dependency management would raise ktlint's embedded Kotlin compiler to the project's Kotlin version,
     // which ktlint can't run with. Keep the versions ktlint asks for.
     // Except logback: ktlint still asks for 1.3.x, which has known advisories, so it gets the patched line.
