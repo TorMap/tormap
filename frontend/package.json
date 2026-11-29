@@ -36,7 +36,7 @@
     "@eslint/js": "10.0.1",
     "@types/geojson": "7946.0.16",
     "@types/leaflet": "1.9.23",
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
@@ -55,7 +55,7 @@
     "vitest-browser-react": "2.3.0"
   },
   "resolutions": {
-    "tar": "7.5.23"
+    "tar": "7.5.24"
   },
   "packageManager": "yarn@4.19.0"
 }
