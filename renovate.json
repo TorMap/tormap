@@ -62,38 +62,37 @@
       ]
     },
     {
-      "description": "Leaflet related updates",
-      "groupName": "leaflet",
-      "prPriority": 0,
-      "matchPackageNames": [
-        "/leaflet/"
-      ]
-    },
-    {
-      "description": "Require manual review for frontend dependency updates",
-      "matchManagers": [
-        "npm"
-      ],
-      "matchFileNames": [
-        "frontend/package.json"
-      ],
-      "automerge": false
-    },
-    {
-      "description": "Group MUI updates",
+      "description": "Group MUI major updates",
       "groupName": "mui",
       "matchPackageNames": [
         "/^@mui\\//"
+      ],
+      "matchUpdateTypes": [
+        "major"
       ]
     },
     {
-      "description": "Group React updates",
+      "description": "Group React major updates",
       "groupName": "react",
       "matchPackageNames": [
         "react",
         "react-dom",
         "@types/react",
         "@types/react-dom"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ]
+    },
+    {
+      "description": "Group Leaflet major updates",
+      "groupName": "leaflet",
+      "matchPackageNames": [
+        "leaflet",
+        "@types/leaflet"
+      ],
+      "matchUpdateTypes": [
+        "major"
       ]
     },
     {
