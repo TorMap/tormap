@@ -85,6 +85,17 @@
       ]
     },
     {
+      "description": "Group Leaflet major updates",
+      "groupName": "leaflet",
+      "matchPackageNames": [
+        "leaflet",
+        "@types/leaflet"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ]
+    },
+    {
       "description": "Backend base image and fuzzing JDK: only digest updates, since the Java version is changed by hand together with sourceCompatibility",
       "matchDepNames": [
         "eclipse-temurin"
