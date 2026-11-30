@@ -36,7 +36,8 @@ while IFS= read -r -d '' summary; do
     echo '<details><summary>Stack trace</summary>'
     echo
     echo '```'
-    head -n "$max_trace_lines" "$summary"
+    # Without Jazzer's start-up messages, which otherwise fill all lines before the exception
+    { grep -v -E '^(INFO: |WARNING: |OpenJDK .* warning: |$)' "$summary" || true; } | head -n "$max_trace_lines"
     echo '```'
     echo '</details>'
     echo
