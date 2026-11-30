@@ -39,6 +39,18 @@ public class DescriptorParserImpl implements DescriptorParser {
       parsedDescriptors.add(new UnparseableDescriptorImpl(rawDescriptorBytes,
           new int[] { 0, rawDescriptorBytes.length }, sourceFile, e));
       return parsedDescriptors;
+    } catch (RuntimeException e) {
+      // Local patch: a parser bug in a type that is not parsed through
+      // parseOneDescriptor (e.g. torperf) makes the file unparseable.
+      // Upstream rethrows it, which stops DescriptorReaderImpl from reading
+      // all remaining files and tarballs.
+      logger.debug("Cannot parse descriptor file '{}'.", sourceFile, e);
+      List<Descriptor> parsedDescriptors = new ArrayList<>();
+      parsedDescriptors.add(new UnparseableDescriptorImpl(rawDescriptorBytes,
+          new int[] { 0, rawDescriptorBytes.length }, sourceFile,
+          new DescriptorParseException("Bug: unexpected exception while "
+              + "parsing a descriptor file: " + e, e)));
+      return parsedDescriptors;
     }
   }
 

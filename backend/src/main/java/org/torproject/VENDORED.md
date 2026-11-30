@@ -53,3 +53,6 @@ Keep this list current. Re-apply each patch after copying a new upstream release
    lengths from `0x8000` on and on blocks with many short lines. Found by fuzzing, see `IdentityEd25519CryptoBlockTest`.
 8. `impl/DescriptorParserImpl`: turn a `RuntimeException` while parsing one descriptor into an unparseable descriptor.
    Upstream rethrows it, which makes `DescriptorReaderImpl` stop reading all remaining files and tarballs.
+9. `impl/DescriptorParserImpl`: also turn a `RuntimeException` from the types parsed without `parseOneDescriptor` (e.g.
+   torperf) into an unparseable descriptor for the whole file. Upstream rethrows a `NoSuchElementException` for a
+   torperf file without a result line. Found by fuzzing, see `DescriptorParserRuntimeExceptionTest`.
