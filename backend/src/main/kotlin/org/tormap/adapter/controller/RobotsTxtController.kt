@@ -16,9 +16,9 @@ import java.time.Duration
  */
 @RestController
 class RobotsTxtController(
-    @param:Value("\${app.lite.search-indexing:false}")
+    @Value("\${app.lite.search-indexing:false}")
     searchIndexing: Boolean,
-    @param:Value("\${app.public-url:}")
+    @Value("\${app.public-url:}")
     publicUrl: String,
 ) {
     private val body = LiteIndexing.robotsTxt(LiteIndexing.indexedUrl(searchIndexing, publicUrl))

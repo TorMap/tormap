@@ -58,9 +58,9 @@ class LiteController(
     cacheManager: CacheManager,
     @param:Value("\${app.lite.full-version-url:https://tormap.org}")
     private val fullVersionUrl: String,
-    @param:Value("\${app.lite.search-indexing:false}")
+    @Value("\${app.lite.search-indexing:false}")
     searchIndexing: Boolean,
-    @param:Value("\${app.public-url:}")
+    @Value("\${app.public-url:}")
     publicUrl: String,
 ) {
     /** The base URL of the pages that search engines may index (see [LiteIndexing]), null if indexing is off */
