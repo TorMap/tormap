@@ -38,6 +38,12 @@ class CliTest :
                 listOf(FP_A)
             fingerprints(api.run("relays", "--as", "24940", "--sort", "nickname").stdout) shouldContainExactly
                 listOf(FP_A, FP_C)
+            fingerprints(api.run("relays", "--as", "24940,1101", "--sort", "nickname").stdout) shouldContainExactly
+                listOf(FP_A, FP_C, FP_B)
+            fingerprints(
+                api.run("relays", "--as", "24940", "--as", "1101", "--sort", "nickname").stdout,
+            ) shouldContainExactly listOf(FP_A, FP_C, FP_B)
+            api.run("relays", "--as", "24940,abc").exitCode shouldBe ExitCode.USAGE
             fingerprints(api.run("relays", "--family", "7", "--limit", "1").stdout) shouldContainExactly listOf(FP_B)
             fingerprints(api.run("relays", "--nickname", "ALPHA*", "--sort", "fingerprint").stdout) shouldContainExactly
                 listOf(FP_A, FP_C)
