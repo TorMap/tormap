@@ -26,7 +26,7 @@ export default defineConfig({
                 "src/resources/**",
                 "src/fonts/**",
             ],
-            reporter: ["text-summary", "html", "lcov"],
+            reporter: ["text-summary", "html", "lcov", "json-summary"],
         },
         projects: [
             {

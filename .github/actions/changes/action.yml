@@ -43,9 +43,9 @@ runs:
         fi
         matches() { [ "$all" = true ] || grep -qE "$1" <<< "$files"; }
         for entry in \
-          'backend:^backend/|^api/|^\.github/workflows/backend|^\.github/scripts/osm-check\.py$' \
-          'frontend:^frontend/|^\.github/workflows/frontend|^\.github/scripts/osm-check\.py$' \
-          'cli:^cli/|^api/|^\.github/workflows/cli|^\.github/scripts/osm-check\.py$' \
+          'backend:^backend/|^api/|^\.github/workflows/backend|^\.github/scripts/(osm-check|coverage-summary)\.py$' \
+          'frontend:^frontend/|^\.github/workflows/frontend|^\.github/scripts/(osm-check|coverage-summary)\.py$' \
+          'cli:^cli/|^api/|^\.github/workflows/cli|^\.github/scripts/(osm-check|coverage-summary)\.py$' \
           'workflows:^\.github/'; do
           name="${entry%%:*}"
           if matches "${entry#*:}"; then
