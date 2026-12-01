@@ -44,6 +44,46 @@ class CliTest :
             fingerprints(api.run("relays", "--min-weight", "3000").stdout) shouldContainExactly listOf(FP_B, FP_A)
         }
 
+        "limits below one are usage errors before any request" {
+            for (command in listOf("relays", "as", "usage")) {
+                for (limit in listOf("0", "-1")) {
+                    val result = api.run(command, "--limit", limit)
+                    result.exitCode shouldBe ExitCode.USAGE
+                    result.stderr shouldContain "--limit"
+                    result.stdout shouldBe ""
+                }
+            }
+            api.requests shouldBe emptyList()
+        }
+
+        "usage limits apply after filtering and sorting by users" {
+            api.route(
+                "/v1/country-usage/2024-03-05",
+                """[{"country":"de","users":200},{"country":"us","users":900},{"country":"nl","users":500}]""",
+            )
+            val result = api.run("usage", "--limit", "2")
+            result.exitCode shouldBe ExitCode.OK
+            val rows = Json.parseToJsonElement(result.stdout).jsonArray
+            rows.map { it.jsonObject["country"]!!.jsonPrimitive.content } shouldContainExactly listOf("us", "nl")
+            val filtered = api.run("usage", "--country", "de,nl", "--limit", "1")
+            Json.parseToJsonElement(filtered.stdout).jsonArray.single().jsonObject["country"]!!
+                .jsonPrimitive.content shouldBe "nl"
+            Json.parseToJsonElement(api.run("usage", "--limit", "10").stdout).jsonArray.size shouldBe 3
+        }
+
+        "autonomous system limits apply after name filtering" {
+            api.route(
+                "/v1/autonomous-systems/2024-03",
+                """[{"number":1,"name":"Other"},{"number":2,"name":"Example A"},{"number":3,"name":"Example B"}]""",
+            )
+            val result = api.run("as", "--name", "example", "--limit", "1")
+            result.exitCode shouldBe ExitCode.OK
+            val rows = Json.parseToJsonElement(result.stdout).jsonArray
+            rows.single().jsonObject["number"]!!.jsonPrimitive.content shouldBe "2"
+            Json.parseToJsonElement(api.run("as", "--limit", "10").stdout).jsonArray.size shouldBe 3
+            api.run("as", "--name", "missing", "--limit", "1").exitCode shouldBe ExitCode.NOT_FOUND
+        }
+
         "no matching relays is exit code 3" {
             val result = api.run("relays", "--country", "FR")
             result.exitCode shouldBe ExitCode.NOT_FOUND
