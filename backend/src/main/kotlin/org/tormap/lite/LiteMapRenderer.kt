@@ -130,7 +130,7 @@ class LiteMapRenderer(private val worldBorders: WorldBorders, private val countr
                 drawRelayMarkers(graphics, view, filtered)
             }
             if (Grouping.Family in view.groupings) {
-                drawGroups(graphics, view, filtered, view.selectedFamily?.toLong(), ::familyColor) { it.familyId }
+                drawGroups(graphics, view, filtered, view.selectedFamily, ::familyColor) { it.familyId }
             }
             if (Grouping.AutonomousSystem in view.groupings) {
                 drawGroups(graphics, view, filtered, view.selectedAutonomousSystem?.toLong(), ::autonomousSystemColor) {

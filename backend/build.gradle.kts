@@ -153,6 +153,8 @@ tasks.withType<KotlinCompile> {
     compilerOptions {
         freeCompilerArgs.add("-Xjsr305=strict")
         jvmTarget.set(JvmTarget.JVM_25)
+        // New compiler warnings fail the build instead of piling up (#775).
+        allWarningsAsErrors.set(true)
     }
 }
 
