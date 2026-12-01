@@ -5,6 +5,8 @@ Thanks for helping. Please keep pull requests small: each one should leave the p
 - **Build and test:** see [AGENTS.md](AGENTS.md#build-and-test). Run `scripts/install-git-hooks.sh` once per clone.
 - **Pull requests:** Conventional Commit titles as in [AGENTS.md](AGENTS.md#pull-requests). The maintainer sets the
   release-note labels. All required checks must pass before merge.
+- **Signed commits:** please [sign your commits](https://docs.github.com/en/authentication/managing-commit-signature-verification)
+  and add the key to your GitHub account as a *signing* key, so they show as Verified.
 - **Secure development:** follow the rules in [PIPELINE.md](PIPELINE.md) and the review checklist in
   [THREAT_MODEL.md](THREAT_MODEL.md#review-checklist-for-changes). New dependencies follow the
   [dependency policy](.claude/skills/dependencies/SKILL.md).
