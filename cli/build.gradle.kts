@@ -15,6 +15,9 @@ java.sourceCompatibility = JavaVersion.VERSION_25
 plugins {
     kotlin("jvm") version "2.4.21"
     application
+
+    // Test coverage, run with ./gradlew test jacocoTestReport
+    jacoco
 }
 
 // Dependency locking: every resolved version, including transitive and BOM-managed ones, is pinned in gradle.lockfile
@@ -77,6 +80,21 @@ tasks.test {
     // The contract tests read the API v1 spec from the repository root
     systemProperty("tormap.apiSpec", rootDir.resolve("../api/openapi-v1.json").absolutePath)
     inputs.file("../api/openapi-v1.json")
+}
+
+jacoco {
+    // Java 25 class files need JaCoCo 0.8.14 or later
+    toolVersion = "0.8.16"
+}
+
+// Writes build/reports/jacoco/test/html/index.html and XML and CSV reports for tools
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = true // read by .github/scripts/coverage-summary.py in CI
+    }
 }
 
 /*
