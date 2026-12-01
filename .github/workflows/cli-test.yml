@@ -12,6 +12,7 @@ on:
       - 'api/**'
       - '.github/workflows/cli*'
       - '.github/scripts/osm-check.py'
+      - '.github/scripts/coverage-summary.py'
   pull_request:
 
 concurrency:
@@ -66,4 +67,7 @@ jobs:
       - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Build and test
-        run: cd cli && ./gradlew check installDist
+        run: cd cli && ./gradlew check installDist jacocoTestReport
+
+      - name: Coverage summary
+        run: python3 .github/scripts/coverage-summary.py CLI cli/build/reports/jacoco/test/jacocoTestReport.csv
