@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:tc:postgresql:18-alpine:///postgres
+    url: jdbc:tc:postgresql:19-alpine:///postgres
     password: postgres
 tormap:
   scheduling:
