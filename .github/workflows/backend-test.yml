@@ -70,4 +70,4 @@ jobs:
         run: cd backend && ./gradlew check jacocoTestReport
 
       - name: Coverage summary
-        run: python3 .github/scripts/coverage-summary.py Backend backend/build/reports/jacoco/test/jacocoTestReport.xml
+        run: python3 .github/scripts/coverage-summary.py Backend backend/build/reports/jacoco/test/jacocoTestReport.csv

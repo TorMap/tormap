@@ -2,27 +2,27 @@
 """Appends a test coverage table to the GitHub Actions job summary.
 
 Usage: coverage-summary.py <title> <report>
-The report is a JaCoCo XML report (backend/, cli/) or a Vitest/Istanbul coverage-summary.json (frontend/).
+The report is a JaCoCo CSV report (backend/, cli/) or a Vitest/Istanbul coverage-summary.json (frontend/).
 Prints the table too, and writes it to $GITHUB_STEP_SUMMARY when that is set.
 """
 
 import json
 import os
 import sys
-import xml.etree.ElementTree as ET
+import csv
 
 
 def jacoco(path):
-    # JaCoCo reports declare a DTD that ElementTree neither fetches nor needs; only the top-level counters are read
-    root = ET.parse(path).getroot()
+    # One row per class with missed and covered counts; the totals are their sums
     names = {"LINE": "Lines", "BRANCH": "Branches", "INSTRUCTION": "Instructions", "METHOD": "Methods"}
-    rows = {}
-    for counter in root.findall("counter"):
-        name = names.get(counter.get("type"))
-        if name:
-            covered, missed = int(counter.get("covered")), int(counter.get("missed"))
-            rows[name] = (covered, covered + missed)
-    return [(name, *rows[name]) for name in names.values() if name in rows]
+    covered = dict.fromkeys(names, 0)
+    total = dict.fromkeys(names, 0)
+    with open(path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            for key in names:
+                covered[key] += int(row[f"{key}_COVERED"])
+                total[key] += int(row[f"{key}_COVERED"]) + int(row[f"{key}_MISSED"])
+    return [(label, covered[key], total[key]) for key, label in names.items()]
 
 
 def istanbul(path):
