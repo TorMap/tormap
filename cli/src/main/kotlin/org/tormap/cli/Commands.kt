@@ -15,6 +15,7 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
+import com.github.ajalt.clikt.parameters.options.validate
 import com.github.ajalt.clikt.parameters.options.versionOption
 import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.int
@@ -205,7 +206,11 @@ class Relays : CoreCliktCommand(name = "relays") {
     private val autonomousSystems by option(
         "--as",
         help = "Autonomous system numbers, e.g. 24940,16276 (or repeat the option)",
-    ).split(",").multiple()
+    ).split(",").multiple().validate { values ->
+        values.flatten().firstOrNull { it.trim().toLongOrNull() == null }?.let {
+            fail("'$it' is not an autonomous system number.")
+        }
+    }
     private val family by option("--family", help = "Family ID").long()
     private val nickname by option("--nickname", "-n", help = "Nickname, * and ? match any characters").convert {
         glob(it)
@@ -222,9 +227,7 @@ class Relays : CoreCliktCommand(name = "relays") {
         val relays = api.relaysOfDay(day ?: api.latestDay()).map { it.jsonObject }
         val wantedCountries = countries.map { it.trim().uppercase() }.toSet()
         val wantedFlags = flags.map { it.trim().lowercase() }.toSet()
-        val wantedSystems = autonomousSystems.flatten().map {
-            it.trim().toLongOrNull() ?: fail("'$it' is not an autonomous system number.")
-        }.toSet()
+        val wantedSystems = autonomousSystems.flatten().map { it.trim().toLong() }.toSet()
         val pattern = nickname
         val filtered = relays.filter { relay ->
             (wantedCountries.isEmpty() || relay.text("country").uppercase() in wantedCountries) &&

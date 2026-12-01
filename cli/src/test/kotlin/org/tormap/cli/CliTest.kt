@@ -43,7 +43,10 @@ class CliTest :
             fingerprints(
                 api.run("relays", "--as", "24940", "--as", "1101", "--sort", "nickname").stdout,
             ) shouldContainExactly listOf(FP_A, FP_C, FP_B)
-            api.run("relays", "--as", "24940,abc").exitCode shouldBe ExitCode.USAGE
+            api.route("/v1/days", "{}", 500)
+            val invalid = api.run("relays", "--as", "24940,abc")
+            invalid.exitCode shouldBe ExitCode.USAGE
+            invalid.stderr shouldContain "'abc' is not an autonomous system number."
             fingerprints(api.run("relays", "--family", "7", "--limit", "1").stdout) shouldContainExactly listOf(FP_B)
             fingerprints(api.run("relays", "--nickname", "ALPHA*", "--sort", "fingerprint").stdout) shouldContainExactly
                 listOf(FP_A, FP_C)
