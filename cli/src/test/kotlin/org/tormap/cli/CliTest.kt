@@ -38,6 +38,11 @@ class CliTest :
                 listOf(FP_A)
             fingerprints(api.run("relays", "--as", "24940", "--sort", "nickname").stdout) shouldContainExactly
                 listOf(FP_A, FP_C)
+            fingerprints(api.run("relays", "--as", "24940,1101", "--sort", "nickname").stdout) shouldContainExactly
+                listOf(FP_A, FP_C, FP_B)
+            fingerprints(
+                api.run("relays", "--as", "24940", "--as", "1101", "--sort", "nickname").stdout,
+            ) shouldContainExactly listOf(FP_A, FP_C, FP_B)
             fingerprints(api.run("relays", "--family", "7", "--limit", "1").stdout) shouldContainExactly listOf(FP_B)
             fingerprints(api.run("relays", "--nickname", "ALPHA*", "--sort", "fingerprint").stdout) shouldContainExactly
                 listOf(FP_A, FP_C)
@@ -82,6 +87,14 @@ class CliTest :
             rows.single().jsonObject["number"]!!.jsonPrimitive.content shouldBe "2"
             Json.parseToJsonElement(api.run("as", "--limit", "10").stdout).jsonArray.size shouldBe 3
             api.run("as", "--name", "missing", "--limit", "1").exitCode shouldBe ExitCode.NOT_FOUND
+        }
+
+        "an invalid autonomous system number is a usage error even when the API fails" {
+            api.route("/v1/days", "{}", 500)
+            val result = api.run("relays", "--as", "24940,abc")
+            result.exitCode shouldBe ExitCode.USAGE
+            result.stderr shouldContain "'abc' is not an autonomous system number."
+            api.requests shouldBe emptyList()
         }
 
         "no matching relays is exit code 3" {
