@@ -20,6 +20,7 @@ import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.long
 import com.github.ajalt.clikt.parameters.types.path
+import com.github.ajalt.clikt.parameters.types.restrictTo
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -212,7 +213,7 @@ class Relays : CoreCliktCommand(name = "relays") {
         "--sort",
         help = "Sort order (default: weight)",
     ).choice("weight", "nickname", "country", "fingerprint").default("weight")
-    private val limit by option("--limit", help = "Print at most this many relays").int()
+    private val limit by option("--limit", help = "Print at most this many relays").int().restrictTo(min = 1)
 
     override fun run() {
         val api = settings.api
@@ -335,12 +336,14 @@ class AutonomousSystems : CoreCliktCommand(name = "as") {
     private val settings by requireObject<Settings>()
     private val month by option("--month", help = "Month like 2024-05 (default: latest)").convert { validMonth(it) }
     private val name by option("--name", help = "Only systems whose name contains this text")
+    private val limit by option("--limit", help = "Print at most this many systems").int().restrictTo(min = 1)
 
     override fun run() {
         val api = settings.api
         val systems = api.autonomousSystems(month ?: api.latestDay().take(7)).map { it.jsonObject }
             .filter { name == null || it.text("name").contains(name!!, ignoreCase = true) }
-        settings.output { it.rows(systems, Fields.AUTONOMOUS_SYSTEM) }
+        val rows = limit?.let { systems.take(it) } ?: systems
+        settings.output { it.rows(rows, Fields.AUTONOMOUS_SYSTEM) }
         if (systems.isEmpty()) throw ProgramResult(ExitCode.NOT_FOUND)
     }
 }
@@ -371,13 +374,16 @@ class Usage : CoreCliktCommand(name = "usage") {
         help = "Country codes, e.g. DE,NL",
     ).split(",").default(emptyList())
 
+    private val limit by option("--limit", help = "Print at most this many countries").int().restrictTo(min = 1)
+
     override fun run() {
         val api = settings.api
         val wanted = countries.map { it.trim().uppercase() }.toSet()
         val rows = (day?.let { api.countryUsage(it) } ?: latestCountryUsage(api, settings)).map { it.jsonObject }
             .filter { wanted.isEmpty() || it.text("country").uppercase() in wanted }
             .sortedByDescending { it.text("users").toLongOrNull() ?: 0 }
-        settings.output { it.rows(rows, Fields.COUNTRY_USAGE) }
+        val limited = limit?.let { rows.take(it) } ?: rows
+        settings.output { it.rows(limited, Fields.COUNTRY_USAGE) }
         if (rows.isEmpty()) throw ProgramResult(ExitCode.NOT_FOUND)
     }
 }
