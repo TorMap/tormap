@@ -87,12 +87,13 @@ jacoco {
     toolVersion = "0.8.16"
 }
 
-// Writes build/reports/jacoco/test/html/index.html and an XML report for tools
+// Writes build/reports/jacoco/test/html/index.html and XML and CSV reports for tools
 tasks.jacocoTestReport {
     dependsOn(tasks.test)
     reports {
         xml.required = true
         html.required = true
+        csv.required = true // read by .github/scripts/coverage-summary.py in CI
     }
 }
 
