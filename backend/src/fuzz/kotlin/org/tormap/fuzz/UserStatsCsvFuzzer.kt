@@ -9,6 +9,7 @@ import org.tormap.util.UserStatsCsvParser
 object UserStatsCsvFuzzer {
     @JvmStatic
     fun fuzzerTestOneInput(data: FuzzedDataProvider) {
-        UserStatsCsvParser.parse(data.consumeRemainingAsString().lineSequence()).toList()
+        // The parser is lazy: forEach consumes every line (Kotlin 2.5 reports an unused toList() result)
+        UserStatsCsvParser.parse(data.consumeRemainingAsString().lineSequence()).forEach { }
     }
 }
