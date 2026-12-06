@@ -62,6 +62,13 @@
       ]
     },
     {
+      "description": "Hold Kotlin below 2.5 until CodeQL supports it: the required java_kotlin CodeQL check fails to compile with Kotlin 2.5.0. Remove this rule once CodeQL supports Kotlin 2.5",
+      "matchPackageNames": [
+        "/^org\\.jetbrains\\.kotlin[.:]/"
+      ],
+      "allowedVersions": "<2.5.0"
+    },
+    {
       "description": "Group MUI major updates",
       "groupName": "mui",
       "matchPackageNames": [
