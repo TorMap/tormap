@@ -36,7 +36,7 @@ plugins {
     id("io.spring.dependency-management") version "1.1.7"
 
     // Build and push docker images
-    id("com.google.cloud.tools.jib") version "3.5.4"
+    id("com.google.cloud.tools.jib") version "3.5.5"
 
     // Test coverage, run with ./gradlew test jacocoTestReport
     jacoco
