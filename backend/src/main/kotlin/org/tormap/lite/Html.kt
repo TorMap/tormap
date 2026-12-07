@@ -16,6 +16,7 @@ private val voidElements = setOf("br", "img", "input", "link", "meta")
 /**
  * A minimal HTML builder for the Lite pages. Text and attribute values are always escaped, element and attribute
  * names must be lowercase literals. There is no way to write raw markup, so untrusted data can not inject any.
+ * Links to Lite pages that are not indexable get `rel="nofollow"`.
  */
 class Html private constructor() {
     private val out = StringBuilder()
@@ -38,6 +39,13 @@ class Html private constructor() {
                 null, false -> continue
                 true -> out.append(' ').append(attribute)
                 else -> out.append(' ').append(attribute).append("=\"").append(escapeHtml(value.toString())).append('"')
+            }
+        }
+        if (name == "a") {
+            // Crawlers should only follow links to indexable pages, the rest are endless variants (see LiteIndexing)
+            val href = attributes.firstOrNull { it.first == "href" }?.second?.toString()
+            if (href != null && href.startsWith("/") && !LiteIndexing.isIndexable(href)) {
+                out.append(" rel=\"nofollow\"")
             }
         }
         out.append('>')

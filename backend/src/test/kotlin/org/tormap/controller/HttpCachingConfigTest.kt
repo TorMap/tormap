@@ -47,6 +47,15 @@ class HttpCachingConfigTest(private val mockMvc: MockMvc, private val relayDetai
                 .andExpect(header().exists("ETag"))
         }
 
+        "GET Lite pages include an ETag header and answer a matching If-None-Match with 304" {
+            val etag = mockMvc.perform(get("/lite/as/3320"))
+                .andExpect(status().isOk)
+                .andExpect(header().exists("ETag"))
+                .andReturn().response.getHeader("ETag")!!
+            mockMvc.perform(get("/lite/as/3320").header("If-None-Match", etag))
+                .andExpect(status().isNotModified)
+        }
+
         "GET /relay/location/day/{day} does not include ETag header" {
             mockMvc.perform(get("/relay/location/day/2022-02-04"))
                 .andExpect(status().isOk)
