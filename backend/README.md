@@ -59,7 +59,7 @@ and links to Lite from its About dialog. Set it to `false` for a backend that do
 
 ## Requirements
 
-- At least 50 GB of free disk space (for downloaded archives)
+- At least 50 GB of free disk space (for downloaded archives, see [Hardware / VM Requirements](#hardware--vm-requirements))
 - [Docker](https://docs.docker.com/get-docker/)
 - [Oracle JDK](https://www.oracle.com/java/technologies/javase-downloads.html)
   / [OpenJDK](https://openjdk.java.net/install/index.html) (`JAVA_HOME` should point to a version >= 21)
@@ -206,10 +206,15 @@ proxy or CDN connects from another address, add it there, e.g. via `SERVER_TOMCA
 
 ### Hardware / VM Requirements
 
-- 50 GB of free disk space (for downloaded archives)
-- 500 MB of RAM (typical actual backend usage is ~300 MB). It is recommended to set a JVM max heap size of 500 MB or
-  more (e.g., `-Xmx500m`)
-- Additional resources if PostgreSQL is deployed on the same machine
+Measured on tormap.org in late 2026:
+
+- Disk: about 50 GB for the first import (CollecTor archives since 2007 and the database). It grows by about 1 GB a
+  month, about half of it the new month's CollecTor archives. Logs are capped at 1 GB.
+- RAM: a JVM max heap of 2 GB (`-Xmx2g`, about 3 GB for the backend container). After garbage collection about
+  0.5 GB stays in use, peaks reach 1.5 GB while a large archive is imported. Without `-Xmx` the JVM takes a quarter of
+  the machine's RAM.
+- CPU: 2 cores. The backend idles at a few percent and uses more during imports and TorMap Lite map rendering.
+- Plus resources for PostgreSQL if it runs on the same machine.
 
 ### CORS and caching
 
