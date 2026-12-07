@@ -18,7 +18,7 @@ gh label create fuzzing --description "Found by scheduled fuzzing" --color B6020
 # render as Markdown (mentions, links) in the public issue
 fence_for() {
   local longest
-  longest=$({ grep -o -E '`+' "$1" || true; } | awk '{ if (length($0) > max) max = length($0) } END { print max + 0 }')
+  longest=$({ grep -a -o -E '`+' "$1" || true; } | awk '{ if (length($0) > max) max = length($0) } END { print max + 0 }')
   if [ "$longest" -lt 3 ]; then longest=2; fi
   printf '%*s' "$((longest + 1))" '' | tr ' ' '`'
 }
@@ -42,9 +42,12 @@ while IFS= read -r -d '' summary; do
   testcase=${summary%.summary}
   [ -f "$testcase-minimized" ] && testcase="$testcase-minimized"
   target=$(basename "$(dirname "$(dirname "$summary")")")
-  # Without Jazzer's start-up messages, which otherwise fill all lines before the exception
-  { grep -v -E '^(INFO: |WARNING: |OpenJDK .* warning: |$)' "$summary" || true; } | head -n "$max_trace_lines" \
-    | head -c "$max_trace_bytes" > "$trace" || true # head closing the pipe early isn't an error
+  # Without Jazzer's start-up messages, which otherwise fill all lines before the exception. The exception message may
+  # quote the input: -a keeps grep from treating a trace with a NUL byte or invalid UTF-8 as binary (it would print
+  # nothing after the NUL), and NULs are removed because they don't belong in an issue body. head closing the pipe
+  # early isn't an error.
+  { grep -a -v -E '^(INFO: |WARNING: |OpenJDK .* warning: |$)' "$summary" || true; } | tr -d '\000' \
+    | head -n "$max_trace_lines" | head -c "$max_trace_bytes" > "$trace" || true
   fence=$(fence_for "$trace")
   {
     echo "The scheduled fuzzing run $RUN_URL found a crash in \`$target\` on commit $COMMIT."
