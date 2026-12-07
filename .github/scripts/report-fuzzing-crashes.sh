@@ -44,9 +44,10 @@ while IFS= read -r -d '' summary; do
   target=$(basename "$(dirname "$(dirname "$summary")")")
   # Without Jazzer's start-up messages, which otherwise fill all lines before the exception. The exception message may
   # quote the input: -a keeps grep from treating a trace with a NUL byte or invalid UTF-8 as binary (it would print
-  # nothing after the NUL), and NULs are removed because they don't belong in an issue body
+  # nothing after the NUL), and NULs are removed because they don't belong in an issue body. head closing the pipe
+  # early isn't an error.
   { grep -a -v -E '^(INFO: |WARNING: |OpenJDK .* warning: |$)' "$summary" || true; } | tr -d '\000' \
-    | head -n "$max_trace_lines" | head -c "$max_trace_bytes" > "$trace" || true # head closing the pipe early isn't an error
+    | head -n "$max_trace_lines" | head -c "$max_trace_bytes" > "$trace" || true
   fence=$(fence_for "$trace")
   {
     echo "The scheduled fuzzing run $RUN_URL found a crash in \`$target\` on commit $COMMIT."
