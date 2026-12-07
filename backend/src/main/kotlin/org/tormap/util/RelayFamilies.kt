@@ -110,6 +110,30 @@ fun computeRelayFamilies(
     return RelayFamilies(families, confirmedConnectionCount, rejectedConnectionCount, relaysWithFamilyKeyCount)
 }
 
+/**
+ * Picks an ID for each of [families], so that a family keeps its ID when the families are computed again and links
+ * to it keep working. A family gets the previous ID that most of its members had. If a family split, the part with
+ * most of the previous members keeps the ID. All other families get a new ID from [newId].
+ *
+ * @param families the fingerprints of the members of each family
+ * @param previousIds the previous family ID of each fingerprint that had one
+ * @return the ID of each family, in the order of [families]
+ */
+fun stableFamilyIds(families: List<List<String>>, previousIds: Map<String, Long>, newId: () -> Long): List<Long> {
+    class Candidate(val familyIndex: Int, val previousId: Long, val memberCount: Int)
+
+    val candidates = families.flatMapIndexed { familyIndex, fingerprints ->
+        fingerprints.mapNotNull { previousIds[it] }.groupingBy { it }.eachCount()
+            .map { (previousId, memberCount) -> Candidate(familyIndex, previousId, memberCount) }
+    }.sortedWith(compareByDescending<Candidate> { it.memberCount }.thenBy { it.previousId }.thenBy { it.familyIndex })
+    val ids = arrayOfNulls<Long>(families.size)
+    val usedIds = HashSet<Long>()
+    candidates.forEach {
+        if (ids[it.familyIndex] == null && usedIds.add(it.previousId)) ids[it.familyIndex] = it.previousId
+    }
+    return ids.map { it ?: newId() }
+}
+
 private sealed interface FamilyEntry {
     class Fingerprint(val fingerprint: String) : FamilyEntry
     object Nickname : FamilyEntry
