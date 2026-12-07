@@ -19,6 +19,7 @@ class LiteIndexingControllerTest(private val mockMvc: MockMvc) :
         "robots.txt allows the indexable Lite pages and names the sitemap" {
             val robots = mockMvc.perform(get("/robots.txt")).andReturn().response.contentAsString
             robots shouldContain "Allow: /lite/$"
+            robots shouldContain "Disallow: /lite/relay/"
             robots shouldContain "Sitemap: https://api.example.org/lite/sitemap.xml"
         }
 
@@ -36,6 +37,16 @@ class LiteIndexingControllerTest(private val mockMvc: MockMvc) :
                 "rel=\"canonical\""
             mockMvc.perform(get("/lite/as/3320?zoom=4")).andReturn().response.contentAsString shouldNotContain
                 "rel=\"canonical\""
+        }
+
+        "pages that are not indexable ask crawlers not to index them or follow their links" {
+            mockMvc.perform(get("/lite/")).andReturn().response.getHeader("X-Robots-Tag") shouldBe null
+            mockMvc.perform(get("/lite/?zoom=4")).andReturn().response.getHeader("X-Robots-Tag") shouldBe
+                "noindex, nofollow"
+            mockMvc.perform(get("/lite/as/3320?zoom=4")).andReturn().response.getHeader("X-Robots-Tag") shouldBe
+                "noindex, nofollow"
+            mockMvc.perform(get("/lite/relay/2147483647")).andReturn().response.getHeader("X-Robots-Tag") shouldBe
+                "noindex, nofollow"
         }
 
         "autonomous system pages without relays are not indexable" {

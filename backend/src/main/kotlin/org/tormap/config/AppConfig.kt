@@ -49,6 +49,8 @@ class AppConfig : WebMvcConfigurer {
                 "/v1/days",
                 "/v1/relays/*",
                 "/v1/families/*",
+                // Lite pages and images are small, so crawlers and browsers revisiting them get a 304
+                "/lite/*",
             )
         }
     }

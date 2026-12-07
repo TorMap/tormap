@@ -51,7 +51,8 @@ number of relays. It links to the JavaScript frontend at `app.lite.full-version-
 `robots.txt` keeps crawlers away from the whole backend unless `TORMAP_LITE_SEARCH_INDEXING=true`
 (`app.lite.search-indexing`), which also needs `TORMAP_PUBLIC_URL` (`app.public-url`). Then search engines and AI
 crawlers may index the Lite start page and the autonomous system pages without a query string, listed in `/lite/sitemap.xml` (see `lite/LiteIndexing.kt`); everything else
-stays disallowed so crawlers can't make the backend render every day and view.
+stays disallowed so crawlers can't make the backend render every day and view. All other Lite pages also send
+`X-Robots-Tag: noindex, nofollow`, and links to them are `rel="nofollow"`.
 With `VITE_LITE_ENABLED=true` (the default), the frontend build links browsers without JavaScript to
 `${VITE_BACKEND_API_URL}/lite/` (a `<noscript>` link added by `frontend/plugins/lite-link.ts`, no automatic redirect)
 and links to Lite from its About dialog. Set it to `false` for a backend that does not serve `/lite/`.

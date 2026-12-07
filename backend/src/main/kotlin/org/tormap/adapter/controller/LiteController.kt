@@ -162,7 +162,7 @@ class LiteController(
             countryName = countryMeta::name,
         )
         val canonicalUrl = indexedUrl?.takeIf { parameters.isEmpty() }?.let { it + LitePage.PATH }
-        return html(LitePage.render(model, canonicalUrl))
+        return html(LitePage.render(model, canonicalUrl), indexable = canonicalUrl != null)
     }
 
     @GetMapping("${LitePage.RELAY_PATH}{id}")
@@ -202,7 +202,10 @@ class LiteController(
         // Otherwise every unknown number would be a page with a canonical link to itself.
         val canonicalUrl = indexedUrl?.takeIf { parameters.isEmpty() && relays.isNotEmpty() }
             ?.let { "$it${LitePage.AUTONOMOUS_SYSTEM_PATH}$number" }
-        return html(LiteRelayPages.renderAutonomousSystem(number, name, relays, view, fullVersionUrl(), canonicalUrl))
+        return html(
+            LiteRelayPages.renderAutonomousSystem(number, name, relays, view, fullVersionUrl(), canonicalUrl),
+            indexable = canonicalUrl != null,
+        )
     }
 
     /** The pages that search engines may index, only served if indexing is on */
@@ -244,7 +247,7 @@ class LiteController(
         val image = cachedImage(view.toImageQuery()) {
             liteMapRenderer.render(view, relaysOf(view.day), if (view.countryUsage) usageOf(view.day) else emptyList())
         }
-        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(image)
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).header(ROBOTS_HEADER, NOT_INDEXED).body(image)
     }
 
     @GetMapping(LitePage.TIMELINE_PATH)
@@ -256,7 +259,7 @@ class LiteController(
         val image = cachedImage("timeline?${LitePage.timelineQuery(view)}") {
             timeline(days).render(view.size.width, view.day)
         }
-        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(image)
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).header(ROBOTS_HEADER, NOT_INDEXED).body(image)
     }
 
     private fun cachedImage(key: String, render: () -> ByteArray): ByteArray = try {
@@ -350,9 +353,14 @@ class LiteController(
 
     private fun fullVersionUrl() = fullVersionUrl.trimEnd('/')
 
-    private fun html(body: String, status: HttpStatus = HttpStatus.OK): ResponseEntity<String> =
+    /**
+     * An HTML page. Pages that are not indexable (see [LiteIndexing]) ask crawlers not to index them or follow their
+     * links, also for crawlers that ignore robots.txt.
+     */
+    private fun html(body: String, status: HttpStatus = HttpStatus.OK, indexable: Boolean = false) =
         ResponseEntity.status(status)
             .contentType(MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
+            .apply { if (!indexable) header(ROBOTS_HEADER, NOT_INDEXED) }
             .body(body)
 
     private fun notFound(message: String, view: LiteView) =
@@ -367,6 +375,8 @@ class LiteController(
         private const val PAN_FRACTION = 0.5
         private const val RANKING_SIZE = 10
         private const val RENDER_WAIT_SECONDS = 5L
+        private const val ROBOTS_HEADER = "X-Robots-Tag"
+        private const val NOT_INDEXED = "noindex, nofollow"
 
         /**
          * Returns the requested day if it has data, otherwise the closest earlier day with data (or the first day).

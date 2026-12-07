@@ -27,9 +27,21 @@ object LiteIndexing {
         return url
     }
 
+    private val indexablePath = Regex("^${Regex.escape(LitePage.AUTONOMOUS_SYSTEM_PATH)}[0-9]+$")
+
+    /**
+     * Whether a relative link points to a page that may be indexed (the start page or an autonomous system, both
+     * without a query string). Links to all other pages are marked `nofollow`.
+     */
+    fun isIndexable(href: String): Boolean = href == LitePage.PATH || indexablePath.matches(href)
+
     /**
      * robots.txt (RFC 9309). The longest matching rule wins, so `/lite/as/123` is allowed and `/lite/as/123?day=…`
      * is not. Without indexing nothing may be crawled, e.g. on self-hosted instances.
+     *
+     * The pages that are never indexed are also disallowed one by one, before the allow rules. Some crawlers don't
+     * support `$` (and read `Allow: /lite/$` as `Allow: /lite/`) or apply the first matching rule instead of the
+     * longest one, and the explicit rules keep them out of relay, family and search pages too.
      * @param indexedUrl - See [indexedUrl]
      */
     fun robotsTxt(indexedUrl: String?): String = if (indexedUrl == null) {
@@ -37,6 +49,12 @@ object LiteIndexing {
     } else {
         listOf(
             "User-agent: *",
+            "Disallow: ${LitePage.RELAY_PATH}",
+            "Disallow: ${LitePage.FAMILY_PATH}",
+            "Disallow: ${LitePage.SEARCH_PATH}",
+            "Disallow: ${LitePage.MAP_PATH}",
+            "Disallow: ${LitePage.TIMELINE_PATH}",
+            "Disallow: ${LitePage.PATH}?",
             "Allow: ${LitePage.PATH}$",
             "Allow: ${LitePage.AUTONOMOUS_SYSTEM_PATH}",
             "Disallow: ${LitePage.AUTONOMOUS_SYSTEM_PATH}*?",

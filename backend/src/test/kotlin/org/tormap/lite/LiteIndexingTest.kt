@@ -18,6 +18,12 @@ class LiteIndexingTest :
         "with indexing only the start page, the autonomous system pages and the sitemap may be crawled" {
             LiteIndexing.robotsTxt("https://api.example.org") shouldBe """
             User-agent: *
+            Disallow: /lite/relay/
+            Disallow: /lite/family/
+            Disallow: /lite/search
+            Disallow: /lite/map.png
+            Disallow: /lite/timeline.png
+            Disallow: /lite/?
             Allow: /lite/$
             Allow: /lite/as/
             Disallow: /lite/as/*?
@@ -27,6 +33,26 @@ class LiteIndexingTest :
             Sitemap: https://api.example.org/lite/sitemap.xml
 
             """.trimIndent()
+        }
+
+        "only the start page and autonomous systems without a query are indexable" {
+            LiteIndexing.isIndexable("/lite/") shouldBe true
+            LiteIndexing.isIndexable("/lite/as/3320") shouldBe true
+            LiteIndexing.isIndexable("/lite/as/3320?day=2026-12-05") shouldBe false
+            LiteIndexing.isIndexable("/lite/?day=2026-12-05") shouldBe false
+            LiteIndexing.isIndexable("/lite/relay/1") shouldBe false
+            LiteIndexing.isIndexable("/lite/family/1") shouldBe false
+        }
+
+        "links to pages that are not indexable are nofollow" {
+            val html = Html.document {
+                tag("a", "relay", "href" to "/lite/relay/1?day=2026-12-05")
+                tag("a", "as", "href" to "/lite/as/3")
+                tag("a", "external", "href" to "https://example.org/")
+            }
+            html shouldContain "<a href=\"/lite/relay/1?day=2026-12-05\" rel=\"nofollow\">relay</a>"
+            html shouldContain "<a href=\"/lite/as/3\">as</a>"
+            html shouldContain "<a href=\"https://example.org/\">external</a>"
         }
 
         "indexing needs a valid public URL, which loses its trailing slash" {

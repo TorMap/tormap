@@ -48,6 +48,7 @@ class SecurityConfigTest(
             "/v1/days",
             "/v1/relays/*",
             "/v1/families/*",
+            "/lite/*",
         )
     }
 })
