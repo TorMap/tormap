@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service
 import org.tormap.config.CacheConfig
 import org.tormap.database.repository.RelayLocationRepositoryImpl
 import org.tormap.util.logger
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.concurrent.CompletableFuture
 
@@ -58,6 +59,31 @@ class CacheService(
             }
         }
         return CompletableFuture.allOf(*futures.toTypedArray())
+    }
+
+    /**
+     * Fills the caches that the map, TorMap Lite and the API read first: the days with data, the daily counts and the
+     * relays of the latest [dayCount] days. Without it, the first requests after a restart wait for the database.
+     * @return a future that completes once the caches are filled (also if a part failed)
+     */
+    fun warmUp(dayCount: Int): CompletableFuture<Void> {
+        logger.info("Warming up the caches with the latest {} days", dayCount)
+        return CompletableFuture.allOf(cacheRelayLocationDistinctDays(), cacheRelayDailyCounts())
+            .exceptionally { null }
+            .thenCompose {
+                coalesceService.submitAsync("cacheLatestDays") {
+                    // Read from the cache filled just before, the query takes seconds
+                    val days = cacheManager.getCache(CacheConfig.RELAY_LOCATION_DISTINCT_DAYS)
+                        ?.get(CacheConfig.RELAY_LOCATION_DISTINCT_DAYS_KEY)?.get() as? Set<*>
+                        ?: relayLocationRepositoryImpl.findDistinctDays()
+                    days.filterIsInstance<LocalDate>().sortedDescending().take(dayCount).forEach { day ->
+                        val relaysOfDay = apiV1RelaysOfDayService.load(day)
+                        if (relaysOfDay.relays.isNotEmpty()) {
+                            cacheManager.getCache(CacheConfig.API_V1_RELAYS_PER_DAY)?.put(day.toString(), relaysOfDay)
+                        }
+                    }
+                }
+            }
     }
 
     @Async
