@@ -90,6 +90,18 @@ class RelayDetailsUpdateServiceIntegrationTest(
         byNickname().getValue("B").familyId.shouldBeNull()
     }
 
+    "computing the families again keeps the family ID" {
+        relayDetailsRepository.saveAll(listOf(relay('A', "\$${fingerprint('B')}"), relay('B', "\$${fingerprint('A')}")))
+        relayDetailsUpdateService.computeFamilies(setOf(month)).get(30, TimeUnit.SECONDS)
+        val firstFamilyId = byNickname().getValue("A").familyId
+
+        relayDetailsUpdateService.computeFamilies(setOf(month)).get(30, TimeUnit.SECONDS)
+
+        firstFamilyId.shouldNotBeNull()
+        byNickname().getValue("A").familyId shouldBe firstFamilyId
+        byNickname().getValue("B").familyId shouldBe firstFamilyId
+    }
+
     "computeAllMissingFamiliesAndEvictCache computes families of months without any" {
         relayDetailsRepository.saveAll(listOf(relay('A', "\$${fingerprint('B')}"), relay('B', "\$${fingerprint('A')}")))
 

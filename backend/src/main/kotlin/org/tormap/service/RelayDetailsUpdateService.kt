@@ -7,6 +7,7 @@ import org.tormap.database.entity.RelayDetails
 import org.tormap.database.repository.RelayDetailsRepositoryImpl
 import org.tormap.util.computeRelayFamilies
 import org.tormap.util.logger
+import org.tormap.util.stableFamilyIds
 import java.util.concurrent.CompletableFuture
 import javax.sql.DataSource
 
@@ -104,14 +105,17 @@ class RelayDetailsUpdateService(
      * Updates [RelayDetails.familyId] of all entities for the given [month].
      */
     private fun computeFamiliesForMonth(month: String) {
+        val previousFamilyIds = relayDetailsRepositoryImpl.findFamilyMembersByMonth(month)
+            .associate { it.fingerprint to it.familyId }
+        // Cleared before the relays are loaded, so a family that keeps its ID is still written to the database
+        relayDetailsRepositoryImpl.clearFamiliesFromMonth(month)
         val requestingRelays = relayDetailsRepositoryImpl.findAllWithFamilyDeclarationByMonth(month)
         val result = computeRelayFamilies(requestingRelays) { relay, familyEntry ->
             logger.debug(
                 "Format of alleged family member $familyEntry for requestingRelay ${relay.fingerprint} not supported!",
             )
         }
-        relayDetailsRepositoryImpl.clearFamiliesFromMonth(month)
-        saveFamilies(result.families)
+        saveFamilies(result.families, previousFamilyIds)
         val totalFamilyConnectionCount = result.confirmedConnectionCount + result.rejectedConnectionCount
         logger.info(
             "Finished families for month $month. Rejected ${result.rejectedConnectionCount} / $totalFamilyConnectionCount family line connections. ${result.relaysWithFamilyKeyCount} relays have family certificates. Found ${result.families.size} different families.",
@@ -119,14 +123,16 @@ class RelayDetailsUpdateService(
     }
 
     /**
-     * Save [families] of [RelayDetails] by updating their [RelayDetails.familyId].
+     * Save [families] of [RelayDetails] by updating their [RelayDetails.familyId]. Families keep their
+     * [previousFamilyIds] where possible (see [stableFamilyIds]).
      * Flushes once, because each flush checks all relays of the month for changes.
      */
-    private fun saveFamilies(families: List<List<RelayDetails>>) {
-        families.forEach { family ->
-            val familyId = dbSequenceIncrementer.nextLongValue()
-            family.forEach { it.familyId = familyId }
-        }
+    private fun saveFamilies(families: List<List<RelayDetails>>, previousFamilyIds: Map<String, Long>) {
+        val familyIds = stableFamilyIds(
+            families.map { family -> family.map { it.fingerprint } },
+            previousFamilyIds,
+        ) { dbSequenceIncrementer.nextLongValue() }
+        families.forEachIndexed { index, family -> family.forEach { it.familyId = familyIds[index] } }
         relayDetailsRepositoryImpl.saveAllAndFlush(families.flatten())
     }
 }

@@ -152,4 +152,26 @@ class RelayFamiliesTest :
             result.families.map(List<RelayDetails>::size) shouldBe List(relays.size / familySize) { familySize }
             result.confirmedConnectionCount shouldBe relays.size * (familySize - 1)
         }
+
+        "stableFamilyIds keeps the previous ID of a family" {
+            var nextId = 100L
+            val ids = stableFamilyIds(
+                listOf(listOf("A", "B", "C"), listOf("D", "E"), listOf("F", "G")),
+                // C is new in the first family, G left the second family, F and G were no family before
+                mapOf("A" to 1L, "B" to 1L, "D" to 2L, "E" to 2L, "G" to 2L),
+            ) { nextId++ }
+
+            ids shouldBe listOf(1L, 2L, 100L)
+        }
+
+        "stableFamilyIds gives the ID of a split family to the part with most previous members" {
+            var nextId = 100L
+            val ids = stableFamilyIds(
+                listOf(listOf("A"), listOf("B", "C"), listOf("D", "E")),
+                mapOf("A" to 1L, "B" to 1L, "C" to 1L, "D" to 2L, "E" to 3L),
+            ) { nextId++ }
+
+            // D and E merged, their family keeps the lower of two equally supported IDs
+            ids shouldBe listOf(100L, 1L, 2L)
+        }
     })
