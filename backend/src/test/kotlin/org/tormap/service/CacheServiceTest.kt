@@ -63,6 +63,23 @@ class CacheServiceTest(
         cached.size shouldBe 2
     }
 
+    "warmUp fills the days, the daily counts and the latest days" {
+        relayLocationRepositoryImpl.saveAll(
+            listOf(
+                mockRelayLocation(januaryOne),
+                mockRelayLocation(januaryTwo),
+                mockRelayLocation(februaryOne),
+            ),
+        )
+        cacheService.warmUp(2).get()
+        relayLocationDistinctDaysCache?.get(CacheConfig.RELAY_LOCATION_DISTINCT_DAYS_KEY)?.get() shouldBe
+            setOf(januaryOne, januaryTwo, februaryOne)
+        relayDailyCountsCache?.get(CacheConfig.RELAY_DAILY_COUNTS_KEY) shouldNotBe null
+        apiV1RelaysPerDayCache.get("2024-02-01") shouldNotBe null
+        apiV1RelaysPerDayCache.get("2024-01-02") shouldNotBe null
+        apiV1RelaysPerDayCache.get("2024-01-01") shouldBe null
+    }
+
     "cacheRelayLocationsPerDay warms the API v1 day cache the map reads" {
         relayLocationRepositoryImpl.saveAll(
             listOf(
