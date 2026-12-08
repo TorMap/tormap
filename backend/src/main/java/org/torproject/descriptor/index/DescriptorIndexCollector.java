@@ -5,6 +5,7 @@ package org.torproject.descriptor.index;
 
 import org.torproject.descriptor.DescriptorCollector;
 
+import io.micrometer.core.instrument.Metrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -100,6 +101,7 @@ public class DescriptorIndexCollector implements DescriptorCollector {
       logger.warn("Cannot fetch index file {} and hence cannot determine which "
           + "remote files to fetch.  Aborting descriptor collection.",
           indexUrlString, ex);
+      countDownload("index_failed");
       return;
     }
     logger.info("Fetching remote files from {}.", index.path);
@@ -179,6 +181,7 @@ public class DescriptorIndexCollector implements DescriptorCollector {
           logger.warn("Fetched remote file {} from {} exceeds the limit of {} "
               + "bytes. Not storing this file.", filename, baseUrl,
               this.maxFileBytes);
+          countDownload("too_large");
           continue;
         }
         if (tempDestinationFile.length() > this.warnFileBytes) {
@@ -189,6 +192,7 @@ public class DescriptorIndexCollector implements DescriptorCollector {
         if (tempDestinationFile.length() == entry.getValue().size) {
           tempDestinationFile.renameTo(destinationFile);
           destinationFile.setLastModified(lastModifiedMillis);
+          countDownload("stored");
         } else {
           logger.warn("Fetched remote file {} from {} has a size of {} bytes "
               + "which is different from the expected {} bytes.  Not storing "
@@ -196,14 +200,21 @@ public class DescriptorIndexCollector implements DescriptorCollector {
               filename, baseUrl, tempDestinationFile.length(),
               entry.getValue().size);
           tempDestinationFile.delete();
+          countDownload("size_mismatch");
         }
       } catch (IOException e) {
         logger.warn("Cannot fetch remote file {} from {}.  Skipping that file.",
             filename, baseUrl, e);
         tempDestinationFile.delete();
+        countDownload("failed");
       }
     }
     return true;
+  }
+
+  /* Counts the downloads from CollecTor by outcome (TorMap metric). */
+  private static void countDownload(String outcome) {
+    Metrics.counter("tormap.collector.downloads", "outcome", outcome).increment();
   }
 
   /* Copies at most maxBytes from in to target and returns false if in holds

@@ -38,6 +38,17 @@ Keep this list current. Re-apply each patch after copying a new upstream release
    320,000 descriptors, which upstream fails to read with an `OutOfMemoryError`. See `DescriptorReaderLargeEntryTest`.
 6. `index/DescriptorIndexCollector`: log a warning for fetched files above 2 GiB and do not store files above 10 GiB,
    checked against both the index size and the bytes actually received. See `DescriptorIndexCollectorTest`.
+7. `impl/ParseHelper`: in `identity-ed25519` crypto blocks, read the extension count and lengths as unsigned bytes and
+   cut the base64 out of the block without newlines. Upstream fails with an `IndexOutOfBoundsException` on extension
+   lengths from `0x8000` on and on blocks with many short lines. Found by fuzzing, see `IdentityEd25519CryptoBlockTest`.
+8. `impl/DescriptorParserImpl`: turn a `RuntimeException` while parsing one descriptor into an unparseable descriptor.
+   Upstream rethrows it, which makes `DescriptorReaderImpl` stop reading all remaining files and tarballs.
+9. `impl/DescriptorParserImpl`: also turn a `RuntimeException` from the types parsed without `parseOneDescriptor` (e.g.
+   torperf) into an unparseable descriptor for the whole file. Upstream rethrows a `NoSuchElementException` for a
+   torperf file without a result line. Found by fuzzing, see `DescriptorParserRuntimeExceptionTest`.
+10. `index/DescriptorIndexCollector`: count downloads by outcome in the Micrometer metric
+    `tormap.collector.downloads` (`stored`, `size_mismatch`, `too_large`, `failed`, `index_failed`), through the
+    global registry.
 
 ## Upgrading
 
@@ -48,11 +59,3 @@ Keep this list current. Re-apply each patch after copying a new upstream release
    separate commits.
 4. Parse a few days of recent consensuses and server descriptors with the old and new version and compare the fields
    TorMap stores (see `RelayDetails` and `RelayLocation`).
-7. `impl/ParseHelper`: in `identity-ed25519` crypto blocks, read the extension count and lengths as unsigned bytes and
-   cut the base64 out of the block without newlines. Upstream fails with an `IndexOutOfBoundsException` on extension
-   lengths from `0x8000` on and on blocks with many short lines. Found by fuzzing, see `IdentityEd25519CryptoBlockTest`.
-8. `impl/DescriptorParserImpl`: turn a `RuntimeException` while parsing one descriptor into an unparseable descriptor.
-   Upstream rethrows it, which makes `DescriptorReaderImpl` stop reading all remaining files and tarballs.
-9. `impl/DescriptorParserImpl`: also turn a `RuntimeException` from the types parsed without `parseOneDescriptor` (e.g.
-   torperf) into an unparseable descriptor for the whole file. Upstream rethrows a `NoSuchElementException` for a
-   torperf file without a result line. Found by fuzzing, see `DescriptorParserRuntimeExceptionTest`.

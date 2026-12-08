@@ -137,6 +137,8 @@ It is recommended to set following production environment variables via a secret
 - `TORMAP_PUBLIC_URL` - Where the backend is publicly reachable (e.g. `https://api.tormap.org`), for absolute URLs such as the Lite sitemap
 - `TORMAP_LITE_SEARCH_INDEXING` - `true` lets search engines index the main Lite pages (default `false`), needs `TORMAP_PUBLIC_URL`
 - `NEW_RELIC_INGEST_KEY` - Export metrics to New Relic (EU region) via OTLP, see `management.otlp.metrics.export` in `application.yml`
+  (besides the Spring Boot metrics: `tormap.database.size`, `tormap.descriptors.size`, `tormap.descriptors.files`,
+  `tormap.descriptors.processed`, `tormap.collector.downloads` and `tormap.reverse.dns.lookups`)
 
 ### IP lookups
 
