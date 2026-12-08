@@ -41,10 +41,18 @@ ip-lookup:
     autonomousSystemDatabaseFile: /ip-lookup/autonomous-system.mmdb
 management:
     opentelemetry:
-        # Attached to the OTLP metrics export (management.otlp.metrics.export.resource-attributes no longer exists)
+        # Attached to the OTLP metrics and logs export (management.otlp.metrics.export.resource-attributes no longer exists)
         resource-attributes:
             service.name: TorMap
             host.name: ${HOSTNAME:unknown}
+        logging:
+            export:
+                otlp:
+                    # The endpoint is only set when NEW_RELIC_INGEST_KEY is set (see NewRelicMetricsConfig). Only WARN
+                    # and ERROR lines are sent (logback-spring.xml).
+                    headers:
+                        api-key: ${NEW_RELIC_INGEST_KEY:}
+                    compression: gzip
     otlp:
         metrics:
             export:

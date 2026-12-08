@@ -108,6 +108,15 @@ dependencies {
     // Only the OpenTelemetry SDK setup: management.opentelemetry.resource-attributes for the OTLP export. No tracing.
     implementation("org.springframework.boot:spring-boot-opentelemetry")
     implementation("io.micrometer:micrometer-registry-otlp")
+    // Export WARN and ERROR logs to New Relic via OTLP (management.opentelemetry.logging, see NewRelicMetricsConfig).
+    // The JDK HTTP client sends them instead of the default OkHttp sender, which would add OkHttp, Okio and a second
+    // Kotlin standard library.
+    implementation("io.opentelemetry:opentelemetry-exporter-otlp") {
+        exclude(group = "io.opentelemetry", module = "opentelemetry-exporter-sender-okhttp")
+    }
+    implementation("io.opentelemetry:opentelemetry-exporter-sender-jdk")
+    // Passes Logback events to OpenTelemetry (installed in OpenTelemetryLogsConfig). Not managed by Spring Boot.
+    implementation("io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0:2.34.0-alpha")
 
     // Reverse DNS lookups with dnsjava
     implementation("dnsjava:dnsjava:3.7.1")

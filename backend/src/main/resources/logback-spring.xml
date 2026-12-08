@@ -32,21 +32,33 @@
         </rollingPolicy>
     </appender>
 
+    <!-- WARN and ERROR to New Relic via OpenTelemetry. Does nothing until OpenTelemetryLogsConfig installs the SDK, and
+         the SDK only exports with NEW_RELIC_INGEST_KEY set. -->
+    <appender name="OpenTelemetry"
+              class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>WARN</level>
+        </filter>
+    </appender>
+
     <!-- LOG everything at INFO level -->
     <root level="info">
         <appender-ref ref="RollingFile"/>
         <appender-ref ref="Console"/>
+        <appender-ref ref="OpenTelemetry"/>
     </root>
 
     <logger name="nl.basjes" level="warn" additivity="false">
         <appender-ref ref="RollingFile"/>
         <appender-ref ref="Console"/>
+        <appender-ref ref="OpenTelemetry"/>
     </logger>
 
     <!-- LOG "org.tormap*" at a certain level (trace/debug/info are appropriate) -->
     <logger name="org.tormap" level="info" additivity="false">
         <appender-ref ref="RollingFile"/>
         <appender-ref ref="Console"/>
+        <appender-ref ref="OpenTelemetry"/>
     </logger>
 
 </configuration>
