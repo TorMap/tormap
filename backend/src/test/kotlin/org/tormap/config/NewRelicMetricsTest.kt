@@ -1,8 +1,10 @@
 package org.tormap.config
 
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.maps.shouldContain
 import io.kotest.matchers.maps.shouldContainKey
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.micrometer.registry.otlp.OtlpConfig
 import io.micrometer.registry.otlp.OtlpMeterRegistry
@@ -28,6 +30,13 @@ class NewRelicMetricsEnabledTest(private val context: ApplicationContext) :
             val attributes = context.getBean(OtlpConfig::class.java).resourceAttributes()
             attributes shouldContain ("service.name" to "TorMap")
             attributes shouldContainKey "host.name"
+        }
+
+        "OTLP export leaves out repository invocations and has the storage gauges" {
+            val registry = context.getBean(OtlpMeterRegistry::class.java)
+            registry.find("spring.data.repository.invocations").meters().size shouldBe 0
+            registry.find("tormap.database.size").gauge().shouldNotBeNull().value() shouldBeGreaterThan 0.0
+            registry.find("tormap.descriptors.size").gauge().shouldNotBeNull()
         }
     })
 

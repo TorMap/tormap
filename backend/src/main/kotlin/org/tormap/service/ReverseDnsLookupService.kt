@@ -1,5 +1,6 @@
 package org.tormap.service
 
+import io.micrometer.core.instrument.Metrics
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Component
@@ -133,26 +134,38 @@ class ReverseDnsLookupService(
      */
     @Cacheable(CacheConfig.REVERSE_DNS_LOOKUPS, key = "#ipAddress", sync = true)
     fun lookupHostNames(ipAddress: String): ReverseDnsLookupResult {
-        val deadline = System.nanoTime() + lookupTimeout.toNanos()
+        val start = System.nanoTime()
+        val deadline = start + lookupTimeout.toNanos()
         val progress = LookupProgress()
         val task = try {
             lookupExecutor.submit { lookupHostNames(ipAddress, deadline, progress) }
         } catch (_: RejectedExecutionException) {
+            recordLookup(start, "rejected")
             throw ReverseDnsLookupCapacityException()
         }
-        try {
+        val outcome = try {
             task.get(lookupTimeout.toNanos(), TimeUnit.NANOSECONDS)
+            "completed"
         } catch (_: TimeoutException) {
             task.cancel(true)
             logger.debug("Reverse DNS lookup for IP {} timed out after {}", ipAddress, lookupTimeout)
+            "timeout"
         } catch (e: ExecutionException) {
             logger.debug("Reverse DNS lookup for IP {} failed! {}: {}", ipAddress, e.cause?.javaClass, e.cause?.message)
+            "failed"
         } catch (_: InterruptedException) {
             task.cancel(true)
             Thread.currentThread().interrupt()
+            "interrupted"
         }
+        recordLookup(start, outcome)
         return progress.toResult()
     }
+
+    /** Lookups that were not cached. [outcome] is completed, timeout, failed, interrupted or rejected (all slots busy). */
+    private fun recordLookup(startNanos: Long, outcome: String) =
+        Metrics.timer("tormap.reverse.dns.lookups", "outcome", outcome)
+            .record(System.nanoTime() - startNanos, TimeUnit.NANOSECONDS)
 
     override fun destroy() {
         lookupExecutor.shutdownNow()

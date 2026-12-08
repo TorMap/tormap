@@ -34,5 +34,7 @@ class NewRelicMetricsConfig {
     fun otlpMeterFilters(): MeterRegistryCustomizer<OtlpMeterRegistry> = MeterRegistryCustomizer { registry ->
         registry.config().meterFilter(MeterFilter.ignoreTags("plz_ignore_me"))
         registry.config().meterFilter(MeterFilter.denyNameStartsWith("jvm.threads"))
+        // One series per repository method, half of all exported data points during a full import. Still in /actuator/metrics.
+        registry.config().meterFilter(MeterFilter.denyNameStartsWith("spring.data.repository.invocations"))
     }
 }

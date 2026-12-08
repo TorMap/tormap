@@ -1,5 +1,6 @@
 package org.tormap.service
 
+import io.micrometer.core.instrument.Metrics
 import org.springframework.stereotype.Service
 import org.tormap.config.value.DescriptorConfig
 import org.tormap.database.entity.DescriptorType
@@ -71,6 +72,13 @@ class DescriptorCoordinationService(
                 processedMonthsFromAllFiles.add(it)
             }
             descriptorInfo.error?.let { errorCount++ }
+            Metrics.counter(
+                "tormap.descriptors.processed",
+                "type",
+                descriptorType.name,
+                "outcome",
+                if (descriptorInfo.error == null) "success" else "error",
+            ).increment()
             lastProcessedFile = descriptor.descriptorFile
         }
         lastProcessedFile?.let {
@@ -110,6 +118,13 @@ class DescriptorCoordinationService(
     }
 
     private fun saveProcessedFileReference(file: File, descriptorType: DescriptorType, errorCount: Int) {
+        Metrics.counter(
+            "tormap.descriptors.files",
+            "type",
+            descriptorType.name,
+            "outcome",
+            if (errorCount == 0) "success" else "error",
+        ).increment()
         if (errorCount == 0) {
             descriptorFileService.saveProcessedFileReference(file, descriptorType)
             logger.info("Finished {} with 0 errors", file.name)
