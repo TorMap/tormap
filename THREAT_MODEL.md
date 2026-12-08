@@ -20,7 +20,7 @@ Browser ──HTTPS──> Frontend (static)            Tor Collector (HTTPS, in
    └──HTTP(S) /relay/**, /v1/** ──> Backend (Spring Boot) <─────┘ scheduled pulls (hourly / 12h)
    Operator ── Basic auth ─> /actuator/**  │  ├──> PostgreSQL
                                            │  ├──> DNS resolver (PTR + forward lookups, per request)
-                                           │  └──> New Relic OTLP (optional, outbound only)
+                                           │  └──> New Relic OTLP (optional, outbound only: metrics, WARN/ERROR logs)
 ```
 
 ## Assets
@@ -70,6 +70,9 @@ Relay data is public by design, so confidentiality of relay data is not an asset
 - Relay operators are untrusted. Running a relay is cheap and its descriptors end up in the DB and permanently in the
   public API. Signatures on descriptors are not verified by TorMap.
 - The DB is reachable only by the backend. Anyone with DB write access fully controls API output.
+- New Relic (only with `NEW_RELIC_INGEST_KEY`) receives metrics and the WARN and ERROR log lines with their stack
+  traces, which can contain request paths and relay data but no secrets (secrets are never logged). New Relic and
+  anyone with access to the account are trusted with them like with the log file.
 - Admin password holders are trusted. The actuator does not expose `env`, `heapdump`, `shutdown` or `configprops`.
 
 ## Existing controls
