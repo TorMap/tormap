@@ -111,7 +111,9 @@ Relay data is public by design, so confidentiality of relay data is not an asset
   the number of distinct images stays bounded by the data. The heatmap and country usage settings are booleans. The
   timeline image (`/lite/timeline.png`) depends only on a day that has data and the map size. Images are cached (100 images, 1 hour), only days that have data are
   looked up, and at most half the CPU cores render at once (other requests wait up to 5 s, then get `503`).
-- Input validation: `@Size` limits on POST ID lists, typed `Long` path variables, strict `LocalDate.parse`. Request
+- Input validation: `@Size` limits on POST ID lists, typed `Long` path variables, strict day and month parsing
+  (`CanonicalDates`: canonical form only, four digit years from 1000 on, so no value reaches PostgreSQL outside its date
+  range and a request can not cause a server error with a stack trace in the log). Request
   bodies are limited to `app.http.request.max-body-bytes` (1 MiB, `RequestBodyLimitConfig`: `413` on a larger
   `Content-Length`, chunked bodies cut off at the same size). Jackson limits the document length to the same size and
   the token count to 60 000 (`spring.jackson.factory.constraints.read.*`), so oversized ID lists fail before they are

@@ -36,10 +36,10 @@ import org.tormap.service.RelayDetailsQueryService
 import org.tormap.service.RelayEventService
 import org.tormap.service.search.RelaySearchQuery
 import org.tormap.service.search.RelaySearchService
+import org.tormap.util.CanonicalDates
 import org.tormap.util.PathSelection
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeParseException
 
 /**
  * The public, versioned API for the TorMap CLI and other clients. GET only.
@@ -259,19 +259,9 @@ class ApiV1Controller(
     @GetMapping("events")
     fun getEvents(): List<RelayEventV1Dto> = relayEventService.getEvents()
 
-    // Path and query values are untrusted: malformed values are client errors, and padded years like +0002024 are
-    // rejected because they would parse to the same date but create more cache keys
-    private fun parseDay(day: String): LocalDate {
-        val date = try {
-            LocalDate.parse(day)
-        } catch (_: DateTimeParseException) {
-            null
-        }
-        if (date == null || date.toString() != day) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The day must be a date like 2024-05-01.")
-        }
-        return date
-    }
+    // Path and query values are untrusted: malformed values are client errors, see CanonicalDates
+    private fun parseDay(day: String): LocalDate = CanonicalDates.parseDay(day)
+        ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The day must be a date like 2024-05-01.")
 
     private fun parseFingerprint(fingerprint: String): String {
         if (!FINGERPRINT.matches(fingerprint)) {
@@ -280,15 +270,6 @@ class ApiV1Controller(
         return fingerprint.uppercase()
     }
 
-    private fun parseMonth(month: String): YearMonth {
-        val yearMonth = try {
-            YearMonth.parse(month)
-        } catch (_: DateTimeParseException) {
-            null
-        }
-        if (yearMonth == null || yearMonth.toString() != month) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The month must be like 2024-05.")
-        }
-        return yearMonth
-    }
+    private fun parseMonth(month: String): YearMonth = CanonicalDates.parseMonth(month)
+        ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The month must be like 2024-05.")
 }

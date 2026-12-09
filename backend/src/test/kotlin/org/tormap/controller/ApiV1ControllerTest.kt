@@ -367,19 +367,33 @@ class ApiV1ControllerTest(
             .andExpect(jsonPath("$china.source.name").value("TorMap"))
     }
 
-    listOf("abc", "2024-13-01", "2024-02-30", "2024-5-1", "+0002024-05-01").forEach { day ->
+    // Years outside 1000..9999 parse and print canonically, but PostgreSQL can not store all of them
+    listOf(
+        "abc",
+        "2024-13-01",
+        "2024-02-30",
+        "2024-5-1",
+        "+0002024-05-01",
+        "-5000-01-01",
+        "+999999999-12-31",
+    ).forEach { day ->
         "a malformed day '$day' is a bad request on every endpoint that takes a day" {
             mockMvc.perform(get("/v1/days/$day/relays")).andExpect(status().isBadRequest)
+            mockMvc.perform(get("/v1/days/$day/traffic")).andExpect(status().isBadRequest)
+            mockMvc.perform(get("/v1/days/$day/bandwidth-weights")).andExpect(status().isBadRequest)
             mockMvc.perform(get("/v1/country-usage/$day")).andExpect(status().isBadRequest)
             mockMvc.perform(get("/v1/country-statistics/$day")).andExpect(status().isBadRequest)
             mockMvc.perform(get("/v1/statistics/daily-counts").param("from", day)).andExpect(status().isBadRequest)
         }
     }
 
-    listOf("abc", "2024-13", "2024-5", "+002024-05").forEach { month ->
+    listOf("abc", "2024-13", "2024-5", "+002024-05", "-5000-01", "+999999999-12").forEach { month ->
         "a malformed month '$month' is a bad request" {
             mockMvc.perform(get("/v1/autonomous-systems/$month")).andExpect(status().isBadRequest)
             mockMvc.perform(get("/v1/relays/$fingerprintA").param("month", month)).andExpect(status().isBadRequest)
+            mockMvc.perform(get("/v1/relays/$fingerprintA/traffic").param("month", month))
+                .andExpect(status().isBadRequest)
+            mockMvc.perform(get("/v1/timeline/$month")).andExpect(status().isBadRequest)
         }
     }
 

@@ -67,7 +67,14 @@ class CountryUsageControllerTest(
     }
 
     "rejects days that are not a date" {
-        listOf("yesterday", "2024-13-40", "2024-3-5", "1%27%20OR%201=1").forEach { day ->
+        listOf(
+            "yesterday",
+            "2024-13-40",
+            "2024-3-5",
+            "1%27%20OR%201=1",
+            "-5000-01-01",
+            "+999999999-12-31",
+        ).forEach { day ->
             mockMvc.perform(get("/relay/country-usage/day/$day"))
                 .andExpect(status().isBadRequest)
         }

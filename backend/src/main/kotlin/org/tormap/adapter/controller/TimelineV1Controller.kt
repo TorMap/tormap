@@ -10,8 +10,7 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import org.tormap.adapter.dto.v1.TimelineMonthV1Dto
 import org.tormap.service.TimelineService
-import java.time.YearMonth
-import java.time.format.DateTimeParseException
+import org.tormap.util.CanonicalDates
 
 /**
  * Part of the public API v1 (see [ApiV1Controller]): the relays of a month in a compact form, so the map can play
@@ -27,15 +26,9 @@ class TimelineV1Controller(private val timelineService: TimelineService) {
     )
     @GetMapping("timeline/{month}")
     fun getTimelineMonth(@PathVariable month: String): TimelineMonthV1Dto {
-        // Padded years like +0002024 would parse to the same month but create more cache keys
-        val yearMonth = try {
-            YearMonth.parse(month)
-        } catch (_: DateTimeParseException) {
-            null
-        }
-        if (yearMonth == null || yearMonth.toString() != month) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The month must be like 2024-05.")
-        }
+        // The month is the cache key, so only its canonical form is accepted
+        val yearMonth = CanonicalDates.parseMonth(month)
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The month must be like 2024-05.")
         return timelineService.getMonth(yearMonth)
     }
 }

@@ -11,8 +11,8 @@ import org.springframework.web.server.ResponseStatusException
 import org.tormap.adapter.dto.RelayLocationDto
 import org.tormap.config.CacheConfig
 import org.tormap.database.repository.RelayLocationRepositoryImpl
+import org.tormap.util.CanonicalDates
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
 
 @RestController
 @RequestMapping("relay/location/")
@@ -34,17 +34,9 @@ class RelayLocationController(val relayLocationRepositoryImpl: RelayLocationRepo
     @GetMapping("day/{day}")
     fun getDay(@PathVariable day: String): List<RelayLocationDto> {
         // The path variable is untrusted: a malformed day is a client error, not a server error
-        val date = try {
-            LocalDate.parse(day)
-        } catch (_: DateTimeParseException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The day must be a date like 2024-05-01.")
-        }
-        // The day is the cache key. Padded years like +0002024-05-01 parse to the same date, but would fill the cache with copies.
-        if (date.toString() !=
-            day
-        ) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The day must be a date like 2024-05-01.")
-        }
+        // The day is the cache key, so only its canonical form is accepted
+        val date = CanonicalDates.parseDay(day)
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The day must be a date like 2024-05-01.")
         return relayLocationRepositoryImpl.findAllUsingDay(date)
     }
 }
