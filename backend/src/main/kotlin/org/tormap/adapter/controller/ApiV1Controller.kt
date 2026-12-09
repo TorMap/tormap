@@ -94,6 +94,8 @@ class ApiV1Controller(
         summary = "Returns the bytes each relay read and wrote on a day (UTC), as reported in their extra-info " +
             "descriptors, ordered by fingerprint. Empty if TorMap has no traffic for the day.",
     )
+    // Days without traffic are not cached, so requests for made-up days can not evict the days that have data
+    @Cacheable(CacheConfig.API_V1_TRAFFIC_PER_DAY, key = "#day", unless = "#result.isEmpty()")
     @GetMapping("days/{day}/traffic")
     fun getTrafficOfDay(@PathVariable day: String): List<RelayTrafficV1Dto> =
         relayTrafficRepository.findAllByDay(parseDay(day)).map {

@@ -52,6 +52,7 @@ class ApiV1ControllerTest(
             CacheConfig.API_V1_RELAYS_PER_DAY,
             CacheConfig.AUTONOMOUS_SYSTEMS_PER_MONTH,
             CacheConfig.API_V1_FAMILIES_PER_MONTH,
+            CacheConfig.API_V1_TRAFFIC_PER_DAY,
         ).forEach { cacheManager.getCache(it)?.clear() }
     }
 
