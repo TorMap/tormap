@@ -109,6 +109,14 @@
       "links": ["https://lists.torproject.org/pipermail/tor-talk/2014-December/036192.html"]
     },
     {
+      "id": "2021-05-ovh-exit-relays",
+      "title": "More than 1,000 new exit relays named Unnamed at OVH, removed again within a day",
+      "from": "2021-05-03",
+      "to": "2021-05-04",
+      "countries": ["CA", "FR", "DE"],
+      "links": ["https://lists.torproject.org/pipermail/tor-relays/2021-May/019644.html"]
+    },
+    {
       "id": "2026-02-kimwolf-exit-relays",
       "title": "About 7,000 short-lived exit relays on home connections, likely the Kimwolf IoT botnet",
       "from": "2026-02-04",
@@ -116,7 +124,8 @@
       "countries": ["AR", "US"],
       "links": [
         "https://lists.torproject.org/mailman3/hyperkitty/list/network-health@lists.torproject.org/message/RISXMNKEWQYFPLGBFHDXUKCSC7AEE5ZF/",
-        "https://krebsonsecurity.com/2026/02/kimwolf-botnet-swamps-anonymity-network-i2p/"
+        "https://krebsonsecurity.com/2026/02/kimwolf-botnet-swamps-anonymity-network-i2p/",
+        "https://unit42.paloaltonetworks.com/kimwolf-v7-botnet-malware/"
       ]
     }
   ],
