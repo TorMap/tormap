@@ -40,7 +40,7 @@ Relay data is public by design, so confidentiality of relay data is not an asset
 
 | # | Boundary                         | Input (attacker control)                                                                 | Main threats                                                   | Code |
 |---|----------------------------------|------------------------------------------------------------------------------------------|----------------------------------------------------------------|------|
-| 1 | Public API `/relay/**`, `/v1/**`, `/` | Path params `id`, `day`, `month`, `fingerprint`; query params `month`, `from`, `to` (v1); JSON arrays of IDs (≤ 50 000 / 5 000); headers (direct) | Memory/CPU/DB exhaustion, cache thrash, error leakage          | `adapter/controller/`, `config/AppConfig.kt`, `config/CacheConfig.kt` |
+| 1 | Public API `/relay/**`, `/v1/**`, `/` | Path params `id`, `day`, `month`, `fingerprint`; query params `month`, `from`, `to` and the relay search parameters (v1); JSON arrays of IDs (≤ 50 000 / 5 000); headers (direct) | Memory/CPU/DB exhaustion, cache thrash, error leakage          | `adapter/controller/`, `config/AppConfig.kt`, `config/CacheConfig.kt` |
 | 2 | HTTP Basic authentication        | `Authorization` header on `/actuator/**` (direct)                                         | Brute force, password-hashing CPU cost, cleartext creds without TLS | `config/SecurityConfig.kt` |
 | 3 | Admin plane `/actuator/**`       | Requests from whoever holds the admin password                                            | Info disclosure (log file, thread dumps, exchanges), cache eviction | `application.yml` `management.*` |
 | 4 | Reverse proxy headers            | `X-Forwarded-*` (direct if the backend port is exposed)                                   | Spoofed client IP/scheme/host in logs, redirects, exchanges    | `server.forward-headers-strategy`, `server.tomcat.remoteip.*` in `application.yml` |
@@ -112,13 +112,17 @@ Relay data is public by design, so confidentiality of relay data is not an asset
   `Content-Length`, chunked bodies cut off at the same size). Jackson limits the document length to the same size and
   the token count to 60 000 (`spring.jackson.factory.constraints.read.*`), so oversized ID lists fail before they are
   fully deserialized.
-- Persistence uses Spring Data derived queries and bound parameters only, no string-built SQL/JPQL. Flyway migrations
-  with `ddl-auto: validate`.
+- Persistence uses Spring Data derived queries and bound parameters only, no string-built SQL/JPQL. The relay search
+  (`RelaySearchRepository`) joins constant conditions and binds every value. Flyway migrations with `ddl-auto: validate`.
 - API v1 (`/v1/**`, `ApiV1Controller`): the stable public API for the CLI and other clients, GET only. Its contract
   is the committed `api/openapi-v1.json`, kept in sync by `ApiV1OpenApiSpecTest`. Filters (country, flag, AS,
   nickname) run in the client over a whole cached day, so query parameters can not multiply server-side cache keys.
   The only query parameters (`month` on the fingerprint lookup, `from`/`to` on daily counts) are strictly parsed and
   are not cache keys. The fingerprint must be 40 hex characters. The relays of a day have their own cache of 40 days, which the map uses too: it is warmed up after each import, and empty days are not cached.
+- Relay search (`/v1/search/relays`): the one v1 endpoint with free query parameters, so it is not cached. Instead each
+  parameter is strictly parsed (`RelaySearchQuery`), every criterion is answered by an index, wildcard nicknames need 3
+  letters in a row, pages stop at 1000 results, at most 4 searches run at once (429 otherwise) and a query is cancelled
+  after 10 seconds (503).
 - CLI (`cli/`): a read-only client of API v1, run by users. It treats API responses as untrusted. Terminal output is
   an allowlist, enforced at the sink: stdout, stderr (including stack traces) and `--output` files are wrapped in
   `TerminalSafePrintStream`, which lets only visible text (letters, marks, numbers, punctuation, symbols, spaces), line

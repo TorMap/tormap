@@ -30,6 +30,7 @@ import {
 import {usageColorGradient} from "../../util/country-usage";
 import {searchShortcut} from "../../util/keyboard";
 import {nameOfFactory} from "../../util/util";
+import {DayComparisonPanel} from "../comparison/DayComparisonPanel";
 import {ExternalLink} from "../link/ExternalLink";
 import {useAtom, useSetAtom} from "jotai";
 import {autonomousSystemSelectionAtom, familySelectionAtom, groupsOnMapAtom} from "../dialogs/group-selection-atoms";
@@ -444,6 +445,8 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     </Box>
                 </AccordionDetails>
             </Accordion>
+            {/* The reset button stays the last element of the settings */}
+            <DayComparisonPanel elevation={elevation}/>
             <OfflineDataSettings elevation={elevation}/>
             {(!isDefaultSettings || relaySearchOnMap) &&
                 <Button

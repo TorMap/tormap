@@ -4,7 +4,8 @@ import {FunctionComponent, useEffect} from "react";
 
 import {useDate} from "../../context/date-context";
 import {isFullscreenSupported, toggleFullscreen} from "../../util/fullscreen";
-import {hasModifier, isEditable, isNothingFocused, isSearchShortcut} from "../../util/keyboard";
+import {hasModifier, isEditable, isNothingFocused, isSearchShortcut, isSpaceTaken} from "../../util/keyboard";
+import {playingAtom} from "../date/playback-atoms";
 import {showAboutDialogAtom} from "../dialogs/AboutInformation";
 import {openRelaySearchAtom} from "../dialogs/relay/relay-details-atoms";
 import {filteredRelaysAtom} from "../leaflet/LeafletLayers";
@@ -48,6 +49,7 @@ export const dayIndexForKey = (availableDays: string[], index: number, key: stri
  * - Ctrl+K (Cmd+K on Apple devices) or / opens the relay search
  * - ? opens the about dialog, which lists the shortcuts
  * - F toggles full screen, where the browser supports it
+ * - Space plays or pauses the timeline, unless the space key already does something where the focus is
  * - The arrow keys, Home, End, Page Up and Page Down select another day, while nothing has the focus. Once the map has
  *   the focus, the arrow keys pan the map instead, until Escape leaves the map.
  */
@@ -59,6 +61,7 @@ export const KeyboardShortcuts: FunctionComponent = () => {
     const filteredRelays = useAtomValue(filteredRelaysAtom)
     const openRelaySearch = useSetAtom(openRelaySearchAtom)
     const setShowAboutDialog = useSetAtom(showAboutDialogAtom)
+    const setPlaying = useSetAtom(playingAtom)
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
@@ -75,6 +78,10 @@ export const KeyboardShortcuts: FunctionComponent = () => {
                 isFullscreenSupported()) {
                 event.preventDefault()
                 void toggleFullscreen()
+            } else if (event.key === " " && !hasModifier(event) && !isSpaceTaken(event.target)) {
+                // Also keeps the page from scrolling
+                event.preventDefault()
+                if (!event.repeat && availableDays.length > 0) setPlaying(playing => !playing)
             } else if (event.key === "Escape" && document.activeElement?.classList.contains("leaflet-container")) {
                 (document.activeElement as HTMLElement).blur()
             } else if (dayNavigationKeys.includes(event.key) && !hasModifier(event) && isNothingFocused()) {
@@ -87,7 +94,7 @@ export const KeyboardShortcuts: FunctionComponent = () => {
         }
         window.addEventListener("keydown", onKeyDown)
         return () => window.removeEventListener("keydown", onKeyDown)
-    }, [availableDays, filteredRelays, openRelaySearch, selectedDate, setSelectedDate, setShowAboutDialog])
+    }, [availableDays, filteredRelays, openRelaySearch, selectedDate, setPlaying, setSelectedDate, setShowAboutDialog])
 
     return null
 }
