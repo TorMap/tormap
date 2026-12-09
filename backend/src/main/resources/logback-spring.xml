@@ -41,6 +41,14 @@
         </filter>
     </appender>
 
+    <!-- Spring MVC logs each rejected request at WARN, with the request's values in the message. Anyone can send these,
+         so they stay in the local log and are not exported to New Relic, where a flood of them would use up the ingest
+         quota and hide real warnings. -->
+    <logger name="org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver" additivity="false">
+        <appender-ref ref="RollingFile"/>
+        <appender-ref ref="Console"/>
+    </logger>
+
     <!-- LOG everything at INFO level -->
     <root level="info">
         <appender-ref ref="RollingFile"/>

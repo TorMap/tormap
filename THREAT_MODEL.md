@@ -74,7 +74,9 @@ Relay data is public by design, so confidentiality of relay data is not an asset
 - The DB is reachable only by the backend. Anyone with DB write access fully controls API output.
 - New Relic (only with `NEW_RELIC_INGEST_KEY`) receives metrics and the WARN and ERROR log lines with their stack
   traces, which can contain request paths and relay data but no secrets (secrets are never logged). New Relic and
-  anyone with access to the account are trusted with them like with the log file.
+  anyone with access to the account are trusted with them like with the log file. Spring MVC's WARN line for each
+  rejected request (`DefaultHandlerExceptionResolver`) is not exported, so unauthenticated requests can't flood the
+  ingest quota with their own values.
 - Admin password holders are trusted. The actuator does not expose `env`, `heapdump`, `shutdown` or `configprops`.
 
 ## Existing controls
