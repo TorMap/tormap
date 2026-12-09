@@ -45,6 +45,7 @@ class CacheConfigTest(private val cacheManager: CacheManager) :
                 CacheConfig.RELAY_LOCATIONS_PER_DAY to 10L,
                 CacheConfig.API_V1_RELAYS_PER_DAY to 40L,
                 CacheConfig.API_V1_FAMILIES_PER_MONTH to 12L,
+                CacheConfig.API_V1_TIMELINE_PER_MONTH to 48L,
                 CacheConfig.COUNTRY_USAGE_PER_DAY to 400L,
                 CacheConfig.AUTONOMOUS_SYSTEMS_PER_MONTH to 24L,
                 CacheConfig.REVERSE_DNS_LOOKUPS to 10_000L,

@@ -5,6 +5,7 @@ import {FunctionComponent, useEffect, useRef, useState} from "react";
 import {RelayFamilyIcon, RelayTypeIcon} from "../../../types/icons";
 import {RelayIdentifierMatch} from "../../../types/relay";
 import {calculateFamilyColor} from "../../../util/layer-construction";
+import {RelaySearchField} from "../../../util/relay-search";
 
 interface Props {
     /**
@@ -29,6 +30,13 @@ interface Props {
 }
 
 const MATCHES_PER_SCROLL = 50
+
+const searchFieldLabel: Record<RelaySearchField, string> = {
+    nickname: "Nickname",
+    fingerprint: "Fingerprint",
+    autonomousSystem: "Autonomous system",
+    country: "Country",
+}
 
 export const RelayList: FunctionComponent<Props> = ({
                                                         relayMatches,
@@ -79,7 +87,12 @@ export const RelayList: FunctionComponent<Props> = ({
                                 selected={relayMatch.fingerprint === selectedRelayId}
                                 onClick={() => setSelectedRelayId(relayMatch.fingerprint)}
                             >
-                                <ListItemText primary={relayMatch.nickname}/>
+                                <ListItemText
+                                    primary={relayMatch.nickname}
+                                    secondary={relayMatch.searchMatch &&
+                                        `${searchFieldLabel[relayMatch.searchMatch.field]}: ${relayMatch.searchMatch.description}`}
+                                    slotProps={{secondary: {sx: {overflowWrap: "anywhere"}}}}
+                                />
                                 <ListItemIcon sx={{minWidth: "70px"}}>
                                     <RelayTypeIcon relayType={relayMatch.relayType}/>
                                     {relayMatch.familyId &&

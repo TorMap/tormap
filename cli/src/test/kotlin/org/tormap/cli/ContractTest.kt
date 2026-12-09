@@ -25,6 +25,9 @@ class ContractTest :
             missing("RelayDetailsV1Dto", Fields.RELAY_DETAILS).shouldBeEmpty()
             missing("RelayIdentifiersV1Dto", Fields.FAMILY_MEMBER).shouldBeEmpty()
             missing("RelayMonthV1Dto", Fields.RELAY_MONTH + Fields.RELAY_MONTH_TABLE).shouldBeEmpty()
+            missing("RelaySearchResultV1Dto", Fields.RELAY_SEARCH_RESULT + Fields.RELAY_SEARCH_RESULT_TABLE)
+                .shouldBeEmpty()
+            missing("RelaySearchV1Dto", Fields.RELAY_SEARCH_PAGE).shouldBeEmpty()
             missing("AutonomousSystemDto", Fields.AUTONOMOUS_SYSTEM).shouldBeEmpty()
             missing("DailyRelayCountDto", Fields.DAILY_COUNT).shouldBeEmpty()
             missing("CountryUsageDto", Fields.COUNTRY_USAGE).shouldBeEmpty()
@@ -38,6 +41,7 @@ class ContractTest :
                 "/v1/days/{day}/relays",
                 "/v1/relays/{fingerprint}",
                 "/v1/relays/{fingerprint}/months",
+                "/v1/search/relays",
                 "/v1/families/{id}",
                 "/v1/autonomous-systems/{month}",
                 "/v1/statistics/daily-counts",

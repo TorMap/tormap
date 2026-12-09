@@ -20,12 +20,15 @@ import org.tormap.adapter.dto.v1.RelayDetailsV1Dto
 import org.tormap.adapter.dto.v1.RelayEventV1Dto
 import org.tormap.adapter.dto.v1.RelayIdentifiersV1Dto
 import org.tormap.adapter.dto.v1.RelayMonthV1Dto
+import org.tormap.adapter.dto.v1.RelaySearchV1Dto
 import org.tormap.adapter.dto.v1.RelayV1Dto
 import org.tormap.config.CacheConfig
 import org.tormap.database.repository.RelayDetailsRepositoryImpl
 import org.tormap.service.ApiV1RelaysOfDayService
 import org.tormap.service.RelayDetailsQueryService
 import org.tormap.service.RelayEventService
+import org.tormap.service.search.RelaySearchQuery
+import org.tormap.service.search.RelaySearchService
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -51,6 +54,7 @@ class ApiV1Controller(
     private val relayDetailsQueryService: RelayDetailsQueryService,
     private val apiV1RelaysOfDayService: ApiV1RelaysOfDayService,
     private val relayEventService: RelayEventService,
+    private val relaySearchService: RelaySearchService,
 ) {
     companion object {
         const val PATH = "/v1/"
@@ -103,6 +107,31 @@ class ApiV1Controller(
         relayDetailsRepositoryImpl.findMonthsByFingerprint(parseFingerprint(fingerprint)).ifEmpty {
             throw RelayNotFoundException()
         }
+
+    // Free search parameters would multiply cache entries, so searches are not cached but limited (RelaySearchService)
+    @Suppress("LongParameterList")
+    @Operation(
+        summary = "Searches relays across all months by nickname (* and ? as wildcards, ignoring case), fingerprint " +
+            "or a prefix of at least 4 characters, IPv4 address or its first octets ending with a dot (like " +
+            "192.0.2.), or autonomous system number. Several criteria must all match, optionally only within the " +
+            "months 'from' to 'to'. Returns the matching relays with the months they matched in, the most recently " +
+            "seen first, at most 'limit' (1 to 100, default 50) per page and 1000 in total.",
+    )
+    @GetMapping("search/relays")
+    fun searchRelays(
+        @RequestParam(required = false) nickname: String?,
+        @RequestParam(required = false) fingerprint: String?,
+        @RequestParam(required = false) address: String?,
+        @RequestParam(name = "as", required = false) autonomousSystem: String?,
+        @RequestParam(required = false) from: String?,
+        @RequestParam(required = false) to: String?,
+        @RequestParam(required = false) limit: Int?,
+        @RequestParam(required = false) offset: Int?,
+    ): RelaySearchV1Dto {
+        // Malformed parameters throw an InvalidRelaySearchException, answered with its message (RelaySearchExceptionHandler)
+        val query = RelaySearchQuery.parse(nickname, fingerprint, address, autonomousSystem, from, to, limit, offset)
+        return relaySearchService.search(query)
+    }
 
     // Months without families are not cached, so requests for made-up months can not evict real ones
     @Cacheable(CacheConfig.API_V1_FAMILIES_PER_MONTH, key = "#month", unless = "#result.isEmpty()")
