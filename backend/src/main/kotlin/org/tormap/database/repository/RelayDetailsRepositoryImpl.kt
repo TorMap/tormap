@@ -49,7 +49,7 @@ interface RelayDetailsRepositoryImpl : RelayDetailsRepository {
     )
     fun findFamilyMembersByMonth(month: String): List<FamilyMemberRow>
 
-    // Postgres 18 answers this with a skip scan of the unique (month, fingerprint) index (see RelayDetailsIndexUsageTest)
+    // Answered by the fingerprint index (see RelayDetailsIndexUsageTest)
     @Query(
         "SELECT new org.tormap.adapter.dto.v1.RelayMonthV1Dto(month, day, nickname, address, autonomousSystemNumber, " +
             "autonomousSystemName, platform, contact, bandwidthObserved, familyId) " +
