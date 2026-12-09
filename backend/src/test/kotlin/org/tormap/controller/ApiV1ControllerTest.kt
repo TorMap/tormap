@@ -341,6 +341,17 @@ class ApiV1ControllerTest(
             .andExpect(jsonPath("$.length()").value(0))
     }
 
+    "lists the bundled events with their source until the first download" {
+        val china = "$[?(@.id == '2009-09-china-blocks-public-relays')]"
+        mockMvc.perform(get("/v1/events"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$china.from").value("2009-09-24"))
+            .andExpect(jsonPath("$china.to").value("2009-09-25"))
+            .andExpect(jsonPath("$china.countries[0]").value("CN"))
+            .andExpect(jsonPath("$china.links[0]").value("https://blog.torproject.org/tor-partially-blocked-china/"))
+            .andExpect(jsonPath("$china.source.name").value("TorMap"))
+    }
+
     listOf("abc", "2024-13-01", "2024-02-30", "2024-5-1", "+0002024-05-01").forEach { day ->
         "a malformed day '$day' is a bad request on every endpoint that takes a day" {
             mockMvc.perform(get("/v1/days/$day/relays")).andExpect(status().isBadRequest)

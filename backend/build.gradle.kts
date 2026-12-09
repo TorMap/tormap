@@ -241,6 +241,10 @@ tasks.processResources {
     from(files("../frontend/src/resources/world.geo.json", "../frontend/src/resources/country-meta.json")) {
         into("lite")
     }
+    // The curated relay events, used until the backend has loaded the list from the repository (see data/README.md)
+    from(file("../data/events.json")) {
+        into("events")
+    }
     // Earlier builds extracted the databases into src/main/resources, which would now collide with the generated ones
     val legacyIpLookupDir = file("src/main/resources/ip-lookup")
     doFirst {

@@ -24,8 +24,10 @@ import com.github.ajalt.clikt.parameters.types.path
 import com.github.ajalt.clikt.parameters.types.restrictTo
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import java.io.PrintStream
 import java.nio.file.Files
@@ -458,6 +460,49 @@ class Usage : CoreCliktCommand(name = "usage") {
         val limited = limit?.let { rows.take(it) } ?: rows
         settings.output { it.rows(limited, Fields.COUNTRY_USAGE) }
         if (rows.isEmpty()) throw ProgramResult(ExitCode.NOT_FOUND)
+    }
+}
+
+class Events : CoreCliktCommand(name = "events") {
+    override fun help(context: Context) =
+        "Events that may explain unusual relay counts, from TorMap's list and the Tor Metrics timeline (CC BY 3.0 US)."
+    private val settings by requireObject<Settings>()
+    private val day by option("--day", help = "Only events on this day, like 2014-12-26").convertDay()
+    private val from by option("--from", help = "Only events that end on or after this day").convertDay()
+    private val to by option("--to", help = "Only events that start on or before this day").convertDay()
+    private val countries by option(
+        "--country",
+        "-c",
+        help = "Only events in these countries, e.g. CN,IR (events of the whole network are kept)",
+    ).split(",").default(emptyList())
+
+    override fun run() {
+        checkRange(from, to)
+        val wanted = countries.map { it.trim().uppercase() }.toSet()
+        // Days are ISO dates, so they compare as text. An event without an end lasts until today.
+        val first = listOfNotNull(day, from).maxOrNull()
+        val last = listOfNotNull(day, to).minOrNull()
+        val events = settings.api.events().map { it.jsonObject }.filter { event ->
+            val start = event.text("from")
+            val end = event.text("to").ifEmpty { "9999-12-31" }
+            val eventCountries = (event["countries"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
+            (first == null || end >= first) &&
+                (last == null || start <= last) &&
+                (wanted.isEmpty() || eventCountries.isEmpty() || eventCountries.any { it in wanted })
+        }
+        settings.output { output ->
+            if (settings.format == Format.JSON || settings.format == Format.NDJSON) {
+                output.rows(events, Fields.EVENT)
+            } else {
+                // Tables and CSV name the source instead of printing it as JSON
+                val flat = events.map { event ->
+                    val source = event["source"] as? JsonObject
+                    JsonObject(event + ("source" to JsonPrimitive(source?.text("name").orEmpty())))
+                }
+                output.rows(flat, Fields.EVENT_TABLE, Fields.EVENT)
+            }
+        }
+        if (events.isEmpty()) throw ProgramResult(ExitCode.NOT_FOUND)
     }
 }
 

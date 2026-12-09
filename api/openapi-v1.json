@@ -257,6 +257,41 @@
         "tags" : [ "API v1" ]
       }
     },
+    "/v1/events" : {
+      "get" : {
+        "operationId" : "getEvents",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RelayEventV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns events that may explain unusual days in the number of relays, oldest first. Sources: the curated list in the TorMap repository and the Tor Metrics timeline (CC BY 3.0 US).",
+        "tags" : [ "API v1" ]
+      }
+    },
     "/v1/families" : {
       "get" : {
         "operationId" : "getFamilies",
@@ -898,6 +933,59 @@
           }
         },
         "required" : [ "address", "allowSingleHopExits", "bandwidthBurst", "bandwidthObserved", "bandwidthRate", "cachesExtraInfo", "confirmedFamilyMembers", "day", "familyKeys", "fingerprint", "hibernating", "hiddenServiceDir", "month", "nickname", "tunnelledDirServer", "unverifiedHostNames", "verifiedHostNames" ]
+      },
+      "RelayEventSourceV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "license" : {
+            "type" : [ "string", "null" ]
+          },
+          "licenseUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "url" ]
+      },
+      "RelayEventV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "countries" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/RelayEventSourceV1Dto"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          }
+        },
+        "required" : [ "countries", "from", "id", "links", "source", "title" ]
       },
       "RelayIdentifiersV1Dto" : {
         "type" : "object",
