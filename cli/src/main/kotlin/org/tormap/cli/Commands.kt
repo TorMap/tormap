@@ -27,7 +27,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import java.io.PrintStream
 import java.nio.file.Files
@@ -485,7 +484,10 @@ class Events : CoreCliktCommand(name = "events") {
         val events = settings.api.events().map { it.jsonObject }.filter { event ->
             val start = event.text("from")
             val end = event.text("to").ifEmpty { "9999-12-31" }
-            val eventCountries = (event["countries"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
+            // A malformed entry is skipped instead of crashing the command
+            val eventCountries = (event["countries"] as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.content }
+                .orEmpty()
             (first == null || end >= first) &&
                 (last == null || start <= last) &&
                 (wanted.isEmpty() || eventCountries.isEmpty() || eventCountries.any { it in wanted })
