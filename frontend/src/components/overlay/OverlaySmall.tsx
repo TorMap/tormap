@@ -6,7 +6,6 @@ import {FunctionComponent, useState} from "react";
 import {SlideUpTransition} from "../../types/ui";
 import {AppSettings} from "../accordion/AppSettings";
 import {MapStats} from "../accordion/MapStats";
-import {DayComparisonPanel} from "../comparison/DayComparisonPanel";
 import {ResponsiveDatePicker} from "../date/ResponsiveDatePicker";
 import {relaySearchOnMapAtom} from "../dialogs/relay/relay-details-atoms";
 
@@ -61,8 +60,7 @@ export const OverlaySmall: FunctionComponent = () => {
                 {/* The bottom padding lets the last rows scroll above the fixed back button */}
                 <Box sx={{padding: 1, paddingBottom: 10}}>
                     <AppSettings elevation={0}/>
-                    <DayComparisonPanel elevation={0}/>
-                    <Box sx={{height: "10px"}}/>
+                    <Box sx={{height: "16px"}}/>
                     <MapStats elevation={0} defaultExpanded={false}/>
                 </Box>
                 <DialogActions sx={{
