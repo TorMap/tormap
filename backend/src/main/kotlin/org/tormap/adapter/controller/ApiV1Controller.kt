@@ -15,6 +15,7 @@ import org.tormap.adapter.controller.exception.RelayNotFoundException
 import org.tormap.adapter.dto.AutonomousSystemDto
 import org.tormap.adapter.dto.CountryUsageDto
 import org.tormap.adapter.dto.DailyRelayCountDto
+import org.tormap.adapter.dto.v1.CountryStatisticsV1Dto
 import org.tormap.adapter.dto.v1.FamilyV1Dto
 import org.tormap.adapter.dto.v1.RelayDetailsV1Dto
 import org.tormap.adapter.dto.v1.RelayIdentifiersV1Dto
@@ -23,6 +24,7 @@ import org.tormap.adapter.dto.v1.RelayV1Dto
 import org.tormap.config.CacheConfig
 import org.tormap.database.repository.RelayDetailsRepositoryImpl
 import org.tormap.service.ApiV1RelaysOfDayService
+import org.tormap.service.CountryStatisticsService
 import org.tormap.service.RelayDetailsQueryService
 import java.time.LocalDate
 import java.time.YearMonth
@@ -48,6 +50,7 @@ class ApiV1Controller(
     private val relayDetailsRepositoryImpl: RelayDetailsRepositoryImpl,
     private val relayDetailsQueryService: RelayDetailsQueryService,
     private val apiV1RelaysOfDayService: ApiV1RelaysOfDayService,
+    private val countryStatisticsService: CountryStatisticsService,
 ) {
     companion object {
         const val PATH = "/v1/"
@@ -155,6 +158,15 @@ class ApiV1Controller(
     @Operation(summary = "Returns the estimated number of Tor users per country for a day. Source: Tor Metrics.")
     @GetMapping("country-usage/{day}")
     fun getCountryUsage(@PathVariable day: String): List<CountryUsageDto> = countryUsageController.getDay(parseDay(day))
+
+    @Operation(
+        summary =
+        "Returns the population and the share of internet users per country for the year of a day, or the latest " +
+            "earlier year with a value. Source: World Bank (CC BY 4.0).",
+    )
+    @GetMapping("country-statistics/{day}")
+    fun getCountryStatistics(@PathVariable day: String): List<CountryStatisticsV1Dto> =
+        countryStatisticsService.forYear(parseDay(day).year)
 
     // Path and query values are untrusted: malformed values are client errors, and padded years like +0002024 are
     // rejected because they would parse to the same date but create more cache keys

@@ -155,8 +155,17 @@ in `gradle.properties`, verifies it against the release's `SHA256SUMS` and unpac
 `build/generated/ip-lookup-resources/ip-lookup/` (as `location.mmdb` and `autonomous-system.mmdb`), so the files end up
 in the JAR and the Docker image. The first build therefore needs access to github.com.
 
-Renovate opens a PR when a new release exists. To build without network access, put a release's files into
-`<dir>/<version>/` and run Gradle with `-PipLookupDataUrl=file:///<dir>`.
+### Population and internet users
+
+The frontend compares countries by their population and internet users from the [World Bank](https://data.worldbank.org)
+(indicators `SP.POP.TOTL` and `IT.NET.USER.ZS`, CC BY 4.0). TorMap/ip-lookup-data publishes them as an immutable release
+whenever the World Bank updates them (e.g. `world-bank-2025-07-01`, a CSV per country and year). The Gradle task
+`downloadWorldBankIndicators` downloads the release set by `worldBankDataVersion` in `gradle.properties` into
+`build/generated/world-bank-resources/world-bank/indicators.csv`, and `/v1/country-statistics/{day}` serves the values
+for the year of a day, falling back to the latest earlier year a country has a value for.
+
+Renovate opens a PR when a new release of either kind exists. To build without network access, put the releases' files
+into `<dir>/<version>/` and run Gradle with `-PipLookupDataUrl=file:///<dir>`.
 
 ## Deploy
 

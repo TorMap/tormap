@@ -3,6 +3,9 @@ package org.tormap.controller
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.greaterThan
+import org.hamcrest.Matchers.lessThanOrEqualTo
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.cache.CacheManager
@@ -282,10 +285,23 @@ class ApiV1ControllerTest(
             .andExpect(jsonPath("$.length()").value(0))
     }
 
+    "country statistics of a day have the population and internet users of that year or earlier" {
+        mockMvc.perform(get("/v1/country-statistics/2024-03-05"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.length()").value(greaterThan(150)))
+            .andExpect(jsonPath("$[?(@.country == 'DE')].population").value(contains(greaterThan(70_000_000))))
+            .andExpect(jsonPath("$[?(@.country == 'DE')].populationYear").value(contains(lessThanOrEqualTo(2024))))
+            .andExpect(jsonPath("$[?(@.country == 'DE')].internetUsersPercent").value(contains(greaterThan(50.0))))
+        mockMvc.perform(get("/v1/country-statistics/2007-10-27"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[?(@.country == 'DE')].populationYear").value(contains(2007)))
+    }
+
     listOf("abc", "2024-13-01", "2024-02-30", "2024-5-1", "+0002024-05-01").forEach { day ->
         "a malformed day '$day' is a bad request on every endpoint that takes a day" {
             mockMvc.perform(get("/v1/days/$day/relays")).andExpect(status().isBadRequest)
             mockMvc.perform(get("/v1/country-usage/$day")).andExpect(status().isBadRequest)
+            mockMvc.perform(get("/v1/country-statistics/$day")).andExpect(status().isBadRequest)
             mockMvc.perform(get("/v1/statistics/daily-counts").param("from", day)).andExpect(status().isBadRequest)
         }
     }
