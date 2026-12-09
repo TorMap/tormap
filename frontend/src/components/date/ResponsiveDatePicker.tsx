@@ -1,12 +1,14 @@
 import {DatePicker, LocalizationProvider} from "@mui/x-date-pickers";
 import {AdapterDateFns} from "@mui/x-date-pickers/AdapterDateFns";
 import {format, isValid, parseISO} from "date-fns";
+import {useAtomValue} from "jotai";
 import {enCA} from "date-fns/locale";
 import {FunctionComponent, useState} from "react";
 
 import {useDate} from "../../context/date-context";
 import {useDataCacheState} from "../../pwa/data-cache";
 import {useOffline} from "../../util/online";
+import {playbackDayAtom} from "./playback-atoms";
 
 interface Props {
     /**
@@ -17,7 +19,10 @@ interface Props {
 
 export const ResponsiveDatePicker: FunctionComponent<Props> = ({largeScreen}) => {
     // App context
-    const {selectedDate, availableDays, setSelectedDate} = useDate()
+    const {selectedDate: committedDate, availableDays, setSelectedDate} = useDate()
+    // While the timeline plays as a video, the field follows the shown day
+    const playbackDay = useAtomValue(playbackDayAtom)
+    const selectedDate = playbackDay ?? committedDate
     // Offline, only days that were saved for offline use can be loaded
     const offline = useOffline()
     const [dataCache] = useDataCacheState(offline)

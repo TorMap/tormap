@@ -54,3 +54,11 @@ canvas.leaflet-heatmap-layer {
     src: local(Roboto), url(./fonts/KFOlCnqEu92Fr1MmWUlfBBc4.woff2) format('woff2');
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
+/* While the timeline plays as a video, its canvas replaces the layers of the full map */
+.timeline-video-playing .leaflet-overlay-pane,
+.timeline-video-playing .leaflet-marker-pane,
+.timeline-video-playing .leaflet-shadow-pane,
+.timeline-video-playing .leaflet-tooltip-pane {
+    visibility: hidden;
+}
