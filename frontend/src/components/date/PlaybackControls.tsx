@@ -1,13 +1,15 @@
 import {Pause as PauseIcon, PlayArrow as PlayArrowIcon} from "@mui/icons-material";
 import {Box, Button, IconButton, Tooltip, Typography} from "@mui/material";
-import {useAtom} from "jotai";
+import {useAtom, useAtomValue} from "jotai";
 import {FunctionComponent} from "react";
 
 import {tooltipTimeDelay} from "../../config";
 import {useDate} from "../../context/date-context";
+import {monthOfDay} from "../../util/api-v1";
 import {preloadDayRelays} from "../../util/day-relays";
 import {nextPlaybackStep, playbackSteps, upcomingPlaybackDays} from "../../util/playback";
-import {playbackStepAtom, playingAtom} from "./playback-atoms";
+import {preloadTimelineMonth} from "../../util/timeline-months";
+import {playbackDayAtom, playbackStepAtom, playingAtom} from "./playback-atoms";
 
 interface Props {
     /**
@@ -27,6 +29,7 @@ export const PlaybackControls: FunctionComponent<Props> = ({showDay = false}) =>
     // Atom state
     const [playing, setPlaying] = useAtom(playingAtom)
     const [step, setStep] = useAtom(playbackStepAtom)
+    const playbackDay = useAtomValue(playbackDayAtom)
 
     const stepEntry = playbackSteps.find(entry => entry.step === step) ?? playbackSteps[0]
 
@@ -35,7 +38,10 @@ export const PlaybackControls: FunctionComponent<Props> = ({showDay = false}) =>
         if (playing || !selectedDate) return
         const index = availableDays.indexOf(selectedDate)
         const next = index === availableDays.length - 1 ? 0 : upcomingPlaybackDays(availableDays, index, step, 1)[0]
-        if (next !== undefined) preloadDayRelays(availableDays[next])
+        if (next === undefined) return
+        // The video starts from the monthly data, day by day playback (the fallback) from the next day
+        preloadTimelineMonth(monthOfDay(availableDays[next]))
+        preloadDayRelays(availableDays[next])
     }
 
     return (
@@ -58,7 +64,7 @@ export const PlaybackControls: FunctionComponent<Props> = ({showDay = false}) =>
             </Tooltip>
             {showDay && selectedDate ? (
                 <Typography variant={"body2"} sx={{fontVariantNumeric: "tabular-nums"}} aria-live={"off"}>
-                    {selectedDate}
+                    {playbackDay ?? selectedDate}
                 </Typography>
             ) : null}
             <Tooltip title={"Step size while playing"} enterDelay={tooltipTimeDelay}>
