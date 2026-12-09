@@ -16,6 +16,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Serves the events that explain unusual days in the number of relays: the curated list of the repository
@@ -72,16 +73,14 @@ class RelayEventService(private val config: RelayEventsConfig) {
     private fun refreshTorMetrics() {
         val url = config.torMetricsFeedUrl.ifBlank { return }
         try {
-            var invalidEntries = 0
+            val invalidEntries = AtomicInteger()
             val entries = download(url, config.maxFeedBytes, "application/atom+xml").use { body ->
-                TorMetricsNewsParser.parse(body) { invalidEntries++ }
+                TorMetricsNewsParser.parse(body) { invalidEntries.incrementAndGet() }
             }
             // An empty feed is more likely broken than a timeline without any entry
             check(entries.isNotEmpty()) { "The feed has no valid entries" }
-            if (invalidEntries >
-                0
-            ) {
-                logger.warn("Skipped {} invalid entries of the Tor Metrics timeline", invalidEntries)
+            invalidEntries.get().takeIf { it > 0 }?.let {
+                logger.warn("Skipped {} invalid entries of the Tor Metrics timeline", it)
             }
             torMetricsEntries = entries
             logger.info("Loaded {} Tor Metrics timeline entries", entries.size)
