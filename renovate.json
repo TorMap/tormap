@@ -47,12 +47,13 @@
     },
     {
       "customType": "regex",
-      "description": "Scanner images (Grype, Syft, ZAP) run in workflow steps, which the github-actions manager does not read",
+      "description": "Scanner images (Grype, Syft, ZAP) and the publish job's registry run in workflow steps, which the github-actions manager does not read. The registry pattern only matches a line that starts with the image, so the build job's services: image stays with the github-actions manager",
       "managerFilePatterns": [
         "/^\\.github/workflows/(image-scan|backend-docker|frontend-docker|zap)\\.yml$/"
       ],
       "matchStrings": [
-        "(?<depName>anchore/(?:grype|syft)|zaproxy/zap-stable):(?<currentValue>v?\\d[^@\\s]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "(?<depName>anchore/(?:grype|syft)|zaproxy/zap-stable):(?<currentValue>v?\\d[^@\\s]*)@(?<currentDigest>sha256:[a-f0-9]{64})",
+        "\\n\\s+(?<depName>registry):(?<currentValue>\\d[^@\\s]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
     }
