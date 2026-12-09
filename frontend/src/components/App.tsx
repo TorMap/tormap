@@ -12,6 +12,7 @@ import {isOffline, offlineSnackbarKey, onceOnline} from "../util/online";
 import {backend} from "../util/util";
 import {FullscreenButton} from "./buttons/FullscreenButton";
 import {InstallAppButton} from "./buttons/InstallAppButton";
+import {TimelinePlayback} from "./date/TimelinePlayback";
 import {AboutInformation} from "./dialogs/AboutInformation";
 import {KeyboardShortcuts} from "./keyboard/KeyboardShortcuts";
 import {LeafletWorldMap} from "./leaflet/LeafletWorldMap";
@@ -130,6 +131,7 @@ export const App: FunctionComponent = () => {
                 </Box>
                 <FullscreenButton/>
                 <KeyboardShortcuts/>
+                <TimelinePlayback/>
             </React.StrictMode>
         </>
     )
