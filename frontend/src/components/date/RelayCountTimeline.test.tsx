@@ -1,9 +1,9 @@
 import {FunctionComponent, useEffect, useRef} from "react";
-import {describe, expect, it} from "vitest";
+import {beforeEach, describe, expect, it} from "vitest";
 import {page} from "vitest/browser";
 
 import {useDate} from "../../context/date-context";
-import {DailyRelayCountDto} from "../../dto/relay";
+import {DailyRelayCountDto, RelayEventDto} from "../../dto/relay";
 import {mockBackend, networkError, reply} from "../../test/mock-backend";
 import {renderWithProviders} from "../../test/render";
 import {SnackbarMessage} from "../../types/ui";
@@ -35,7 +35,23 @@ const renderTimeline = () => renderWithProviders(
     </>
 )
 
+const relayEvents: RelayEventDto[] = [
+    {
+        id: "drop", title: "Relays <b>disappear</b>", from: days[20], to: days[21], countries: ["CN"],
+        links: ["https://example.com/drop", "javascript:alert(1)"],
+        source: {name: "Tor Metrics timeline", url: "https://metrics.torproject.org/news.html", license: "CC BY 3.0 US"},
+    },
+    {
+        id: "outside", title: "Before the first day", from: "2020-01-01", to: "2020-01-02", countries: [],
+        links: ["https://example.com/outside"], source: {name: "TorMap", url: "https://github.com/"},
+    },
+]
+
 describe("RelayCountTimeline", () => {
+    beforeEach(() => {
+        mockBackend.onGet("/v1/events", [])
+    })
+
     it("renders a chart and marks days with an unusual relay count", async () => {
         mockBackend.onGet("/v1/statistics/daily-counts", counts)
         await renderTimeline()
@@ -131,5 +147,34 @@ describe("RelayCountTimeline", () => {
         await renderTimeline()
         await expect.element(page.getByTestId("selected-date")).toHaveTextContent(days[39])
         await expect.element(page.getByRole("img", {name: /Relays per day/})).not.toBeInTheDocument()
+    })
+
+    it("marks events and describes the events of the selected day with their sources", async () => {
+        mockBackend.onGet("/v1/statistics/daily-counts", counts)
+        mockBackend.onGet("/v1/events", relayEvents)
+        await renderTimeline()
+
+        await expect.element(page.getByTestId("relay-event")).toBeVisible()
+        expect(page.getByTestId("relay-event").elements()).toHaveLength(1)
+        await expect.element(page.getByTestId("relay-events-of-day")).not.toBeInTheDocument()
+
+        await page.getByTestId("relay-event").click()
+        await expect.element(page.getByTestId("selected-date")).toHaveTextContent(days[20])
+        const description = page.getByTestId("relay-events-of-day")
+        await expect.element(description).toBeVisible()
+        // The title is text, never markup
+        expect(description.element().textContent).toContain(`${days[20]} to ${days[21]}: Relays <b>disappear</b>`)
+        expect(description.element().textContent).toContain("(Tor Metrics timeline, CC BY 3.0 US)")
+        const links = description.getByRole("link").elements()
+        expect(links.map(link => link.getAttribute("href"))).toEqual(["https://example.com/drop"])
+        expect(links[0].getAttribute("rel")).toBe("noopener noreferrer nofollow")
+    })
+
+    it("ignores malformed events", async () => {
+        mockBackend.onGet("/v1/statistics/daily-counts", counts)
+        mockBackend.onGet("/v1/events", [{id: "x", from: "not a day"}, "<html>"])
+        await renderTimeline()
+        await expect.element(page.getByRole("img", {name: /Relays per day/})).toBeVisible()
+        expect(page.getByTestId("relay-event").elements()).toHaveLength(0)
     })
 })

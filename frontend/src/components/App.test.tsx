@@ -26,6 +26,7 @@ describe("App", () => {
     beforeEach(() => {
         // Requested by the timeline of the large overlay
         mockBackend.onGet("/v1/statistics/daily-counts", [])
+        mockBackend.onGet("/v1/events", [])
     })
 
     it("loads the available days and then the latest one", async () => {

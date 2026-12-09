@@ -154,3 +154,29 @@ export interface RelayFamilyIdentifier {
     nicknames: string
     autonomousSystems?: string
 }
+
+/**
+ * Where an event comes from, shown with it as attribution (`/v1/events`)
+ */
+export interface RelayEventSourceDto {
+    name: string
+    url: string
+    license?: string | null
+    licenseUrl?: string | null
+}
+
+/**
+ * An event that may explain unusual days in the number of relays (`/v1/events`)
+ */
+export interface RelayEventDto {
+    id: string
+    title: string
+    from: string
+    /**
+     * The last day, null while the event lasts
+     */
+    to?: string | null
+    countries: string[]
+    links: string[]
+    source: RelayEventSourceDto
+}
