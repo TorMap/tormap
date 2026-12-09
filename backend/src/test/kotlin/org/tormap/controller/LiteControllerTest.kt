@@ -35,6 +35,14 @@ class LiteControllerTest(private val mockMvc: MockMvc, private val relayDetailsR
             html.contains("<script") shouldBe false
         }
 
+        "the page lists the events with their source links" {
+            val html = mockMvc.perform(get("/lite/")).andReturn().response.contentAsString
+            html shouldContain "events that may explain unusual days"
+            html shouldContain "China blocks the public relays and directory authorities (China)"
+            html shouldContain "href=\"https://blog.torproject.org/tor-partially-blocked-china/\" " +
+                "rel=\"nofollow noopener noreferrer\""
+        }
+
         "without search indexing nothing is indexed" {
             mockMvc.perform(get("/robots.txt")).andReturn().response.contentAsString shouldBe
                 "User-agent: *\nDisallow: /\n"

@@ -236,7 +236,7 @@ ul.plain {
     border: 1px solid var(--border);
 }
 
-.outliers {
+.outliers, .events {
     margin: 0 0 .5rem;
     color: var(--muted);
 }

@@ -46,13 +46,16 @@ class SchedulingServiceTest :
             val relayDetails = mockk<RelayDetailsUpdateService>(relaxed = true)
             val files = mockk<DescriptorFileService>(relaxed = true)
             val countryUsage = mockk<CountryUsageService>(relaxed = true)
-            val service = SchedulingService(descriptorConfig, coordination, relayDetails, files, countryUsage)
+            val relayEvents = mockk<RelayEventService>(relaxed = true)
+            val service =
+                SchedulingService(descriptorConfig, coordination, relayDetails, files, countryUsage, relayEvents)
 
             service.recentConsensousDescriptors()
             service.recentServerDescriptors()
             service.archiveRelayConsensuses()
             service.archiveRelayServers()
             service.refreshCountryUsage()
+            service.refreshRelayEvents()
             service.updateRelayFamilies()
             service.updateRelayAutonomousSystems()
             service.deleteRecentFileReference()
@@ -71,6 +74,7 @@ class SchedulingServiceTest :
                 coordination.collectAndProcessDescriptors("/archive/servers", DescriptorType.ARCHIVE_RELAY_SERVER)
             }
             verify { countryUsage.refresh() }
+            verify { relayEvents.refresh() }
             verify { relayDetails.computeAllMissingFamiliesAndEvictCache() }
             verify { relayDetails.lookupAllMissingAutonomousSystems() }
             verify { files.deleteRecentFileReferences() }

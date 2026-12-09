@@ -17,6 +17,7 @@ import org.tormap.adapter.dto.CountryUsageDto
 import org.tormap.adapter.dto.DailyRelayCountDto
 import org.tormap.adapter.dto.v1.FamilyV1Dto
 import org.tormap.adapter.dto.v1.RelayDetailsV1Dto
+import org.tormap.adapter.dto.v1.RelayEventV1Dto
 import org.tormap.adapter.dto.v1.RelayIdentifiersV1Dto
 import org.tormap.adapter.dto.v1.RelayMonthV1Dto
 import org.tormap.adapter.dto.v1.RelayV1Dto
@@ -24,6 +25,7 @@ import org.tormap.config.CacheConfig
 import org.tormap.database.repository.RelayDetailsRepositoryImpl
 import org.tormap.service.ApiV1RelaysOfDayService
 import org.tormap.service.RelayDetailsQueryService
+import org.tormap.service.RelayEventService
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -48,6 +50,7 @@ class ApiV1Controller(
     private val relayDetailsRepositoryImpl: RelayDetailsRepositoryImpl,
     private val relayDetailsQueryService: RelayDetailsQueryService,
     private val apiV1RelaysOfDayService: ApiV1RelaysOfDayService,
+    private val relayEventService: RelayEventService,
 ) {
     companion object {
         const val PATH = "/v1/"
@@ -155,6 +158,13 @@ class ApiV1Controller(
     @Operation(summary = "Returns the estimated number of Tor users per country for a day. Source: Tor Metrics.")
     @GetMapping("country-usage/{day}")
     fun getCountryUsage(@PathVariable day: String): List<CountryUsageDto> = countryUsageController.getDay(parseDay(day))
+
+    @Operation(
+        summary = "Returns events that may explain unusual days in the number of relays, oldest first. Sources: " +
+            "the curated list in the TorMap repository and the Tor Metrics timeline (CC BY 3.0 US).",
+    )
+    @GetMapping("events")
+    fun getEvents(): List<RelayEventV1Dto> = relayEventService.getEvents()
 
     // Path and query values are untrusted: malformed values are client errors, and padded years like +0002024 are
     // rejected because they would parse to the same date but create more cache keys

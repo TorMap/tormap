@@ -19,6 +19,7 @@ class SchedulingService(
     private val relayDetailsUpdateService: RelayDetailsUpdateService,
     private val descriptorFileService: DescriptorFileService,
     private val countryUsageService: CountryUsageService,
+    private val relayEventService: RelayEventService,
 ) {
     /**
      * The most recent 3 days of descriptors equals about 175 MB.
@@ -68,6 +69,12 @@ class SchedulingService(
     fun refreshCountryUsage() {
         countryUsageService.refresh()
     }
+
+    /**
+     * The curated list of events in the repository and the Tor Metrics timeline, both small.
+     */
+    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.DAYS)
+    fun refreshRelayEvents() = relayEventService.refresh()
 
     @Scheduled(fixedDelay = 1, initialDelay = 1, timeUnit = TimeUnit.DAYS)
     fun updateRelayFamilies() = relayDetailsUpdateService.computeAllMissingFamiliesAndEvictCache()
