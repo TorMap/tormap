@@ -3,7 +3,12 @@ import {FunctionComponent, useMemo, useState} from "react";
 
 import {useSettings} from "../../../context/settings-context";
 import {formatWeightShare} from "../../../util/layer-construction";
-import {consensusWeightColumnTooltip} from "../../../util/relay-group-summary";
+import {
+    bandwidthObservedColumnTooltip,
+    consensusWeightColumnTooltip,
+    trafficColumnTooltip
+} from "../../../util/relay-group-summary";
+import {formatBandwidth, formatBytes} from "../../../util/relay-metrics";
 import {FamilyRow} from "./FamilySelectionDialog";
 
 interface Props {
@@ -18,7 +23,7 @@ interface Props {
     closeFamilySelectionDialog: () => void
 }
 
-type SortColumn = "nicknames" | "relayCount" | "exitCount" | "consensusWeight" | "countryCount" | "autonomousSystems"
+type SortColumn = "nicknames" | "relayCount" | "exitCount" | "consensusWeight" | "bandwidthObserved" | "writtenBytes" | "countryCount" | "autonomousSystems"
 type SortDirection = "asc" | "desc"
 
 const columns: {
@@ -37,6 +42,20 @@ const columns: {
         firstDirection: "desc",
         numeric: true,
         tooltip: consensusWeightColumnTooltip("family"),
+    },
+    {
+        key: "bandwidthObserved",
+        label: "Observed bandwidth",
+        firstDirection: "desc",
+        numeric: true,
+        tooltip: bandwidthObservedColumnTooltip("family"),
+    },
+    {
+        key: "writtenBytes",
+        label: "Traffic",
+        firstDirection: "desc",
+        numeric: true,
+        tooltip: trafficColumnTooltip("family"),
     },
     {key: "countryCount", label: "Countries", firstDirection: "desc", numeric: true},
     {key: "autonomousSystems", label: "Autonomous Systems", firstDirection: "asc"},
@@ -84,6 +103,11 @@ export const FamilySelectionTable: FunctionComponent<Props> = ({
 
     // Component state
     const hasWeights = families?.some(family => family.consensusWeight !== undefined) ?? false
+    // Days without traffic or a backend without observed bandwidth leave out the columns
+    const shownColumns = columns.filter(column =>
+        (column.key !== "bandwidthObserved" && column.key !== "writtenBytes") ||
+        (families?.some(family => family[column.key] !== undefined) ?? false)
+    )
     const [sort, setSort] = useState<{ column: SortColumn, direction: SortDirection }>()
     // Without a choice of the user, the heaviest families come first, or the largest on days without weights
     const sortColumn = sort?.column ?? (hasWeights ? "consensusWeight" : "relayCount")
@@ -118,7 +142,7 @@ export const FamilySelectionTable: FunctionComponent<Props> = ({
             {sortedFamilies ? <Table size={"small"}>
                     <TableHead>
                         <TableRow>
-                            {columns.map(({key, label, firstDirection, numeric, tooltip}) =>
+                            {shownColumns.map(({key, label, firstDirection, numeric, tooltip}) =>
                                 <TableCell
                                     key={key}
                                     align={numeric ? "right" : "left"}
@@ -165,6 +189,18 @@ export const FamilySelectionTable: FunctionComponent<Props> = ({
                                         {family.consensusWeightShare !== undefined ? formatWeightShare(family.consensusWeightShare) : "-"}
                                     </Typography>
                                 </TableCell>
+                                {shownColumns.some(column => column.key === "bandwidthObserved") &&
+                                    <TableCell align="right">
+                                        <Typography>
+                                            {family.bandwidthObserved !== undefined ? formatBandwidth(family.bandwidthObserved) : "-"}
+                                        </Typography>
+                                    </TableCell>}
+                                {shownColumns.some(column => column.key === "writtenBytes") &&
+                                    <TableCell align="right">
+                                        <Typography>
+                                            {family.writtenBytes !== undefined ? formatBytes(family.writtenBytes) : "-"}
+                                        </Typography>
+                                    </TableCell>}
                                 <TableCell align="right">
                                     <Typography>{family.countryCount}</Typography>
                                 </TableCell>

@@ -1,3 +1,4 @@
+import {SizeMetric} from "../util/relay-metrics";
 import {RelayFlag, RelayType} from "./relay";
 
 export interface Settings {
@@ -14,9 +15,13 @@ export interface Settings {
     // Estimated users per country
     showCountryUsage: boolean
 
-    // Consensus weight
+    // Relay size: by consensus weight, observed bandwidth or traffic
     sizeByWeight: boolean
+    sizeMetric: SizeMetric
     topRelayCount: number | undefined
+
+    // Simulated traffic through the Tor network
+    showTrafficAnimation: boolean
 
     // Relay flags
     showRelayTypes: Record<RelayType, boolean>

@@ -1,5 +1,6 @@
 import {RelayFlag, RelayType} from "./types/relay";
 import {Settings} from "./types/settings";
+import {SizeMetric} from "./util/relay-metrics";
 
 export const backendApiUrl = import.meta.env.VITE_BACKEND_API_URL?.toString()
 
@@ -22,7 +23,10 @@ export const defaultSettings: Settings = {
     showCountryUsage: false,
 
     sizeByWeight: false,
+    sizeMetric: SizeMetric.ConsensusWeight,
     topRelayCount: undefined,
+
+    showTrafficAnimation: false,
 
     showRelayTypes: {
         [RelayType.Exit]: true,

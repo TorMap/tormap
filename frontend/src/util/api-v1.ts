@@ -1,4 +1,4 @@
-import {FamilyV1Dto, RelayFamilyIdentifier, RelayLocationDto, RelayV1Dto} from "../dto/relay";
+import {FamilyV1Dto, RelayFamilyIdentifier, RelayLocationDto, RelayTrafficDto, RelayV1Dto} from "../dto/relay";
 import {RelayFlag} from "../types/relay";
 
 /*
@@ -35,7 +35,21 @@ export function toRelayLocation(relay: RelayV1Dto): RelayLocationDto {
         nickname: relay.nickname ?? "",
         consensusWeight: relay.consensusWeight,
         asNumber: relay.autonomousSystemNumber,
+        observedBandwidth: relay.bandwidthObserved,
     }
+}
+
+/**
+ * Adds the traffic of `/v1/days/{day}/traffic` to the relays of the same day. Relays without traffic keep none, the
+ * relays are not changed if there is no traffic at all (e.g. a backend before the traffic import).
+ */
+export function withTraffic(relays: RelayLocationDto[], traffic: RelayTrafficDto[] | undefined): RelayLocationDto[] {
+    if (!traffic || traffic.length === 0) return relays
+    const byFingerprint = new Map(traffic.map(entry => [entry.fingerprint, entry]))
+    return relays.map(relay => {
+        const entry = byFingerprint.get(relay.fingerprint)
+        return entry ? {...relay, readBytes: entry.readBytes, writtenBytes: entry.writtenBytes} : relay
+    })
 }
 
 /**

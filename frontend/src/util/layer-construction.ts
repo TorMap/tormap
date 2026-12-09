@@ -21,6 +21,7 @@ import {
 } from "./aggregate-relays";
 import {CountryFeature, getUniqueCountryColor} from "./geojson";
 import {HeatLatLngTuple, HeatLayer, heatLayer} from "./heat-layer";
+import {formatMetric, relayMetricValue, SizeMetric, sizeMetricOptions} from "./relay-metrics";
 
 /**
  * Returns a Layer with markers with size relative to number of relays on a coordinate.
@@ -57,8 +58,9 @@ export const buildAggregatedCoordinatesLayer = (
  * @param singleColor - Whether all markers should have the same color
  * @param relayTypeColors - The marker color for each relay type
  * @param onMarkerClick - Event handler for clicking on a marker
- * @param sizeByWeight - Whether the marker size should be relative to the consensus weight of the relays at a coordinate
- * @param topRelayCount - The number of heaviest relays the map is limited to, the weight shares are relative to them
+ * @param sizeByWeight - Whether the marker size should be relative to the metric of the relays at a coordinate
+ * @param topRelayCount - The number of heaviest relays the map is limited to, the shares are relative to them
+ * @param metric - What the markers are sized by, the consensus weight by default
  */
 export const buildRelayLayer = (
     relayCoordinatesMap: Map<string, RelayLocationDto[]>,
@@ -67,6 +69,7 @@ export const buildRelayLayer = (
     onMarkerClick: (e: LeafletMouseEvent) => void,
     sizeByWeight = false,
     topRelayCount?: number,
+    metric: SizeMetric = SizeMetric.ConsensusWeight,
 ): LayerGroup => {
     const layer = new LayerGroup()
 
@@ -76,13 +79,13 @@ export const buildRelayLayer = (
     let totalWeight = 0
     if (sizeByWeight) {
         relayCoordinatesMap.forEach((relaysAtCoordinates, coordinatesKey) => {
-            const weight = relaysAtCoordinates.reduce((sum, relay) => sum + (relay.consensusWeight ?? 0), 0)
+            const weight = relaysAtCoordinates.reduce((sum, relay) => sum + (relayMetricValue(relay, metric) ?? 0), 0)
             weightByCoordinates.set(coordinatesKey, weight)
             maxWeight = Math.max(maxWeight, weight)
             totalWeight += weight
         })
     }
-    // Without any weight, e.g. for days that were not reprocessed yet, all markers keep their default size
+    // Without any value, e.g. for days without traffic, all markers keep their default size
     const useWeights = sizeByWeight && maxWeight > 0
 
     relayCoordinatesMap.forEach((relaysAtCoordinates, coordinatesKey) => {
@@ -96,7 +99,7 @@ export const buildRelayLayer = (
         } = addRelayMarker(relaysAtCoordinates, layer, singleColor, relayTypeColors, coordinatesKey, onMarkerClick, radius)
 
         const weightShare = weight !== undefined ? weight / totalWeight : undefined
-        addRelayNicknameTooltip(relaysAtCoordinates, mostImportantRelay, marker, layer, radius, weightShare, topRelayCount);
+        addRelayNicknameTooltip(relaysAtCoordinates, mostImportantRelay, marker, layer, radius, weightShare, topRelayCount, metric, weight);
     })
     return layer
 }
@@ -127,7 +130,7 @@ function addRelayMarker(relaysAtCoordinates: RelayLocationDto[], targetLayer: La
     return {mostImportantRelay, marker};
 }
 
-function addRelayNicknameTooltip(relays: RelayLocationDto[], mostImportantRelay: RelayLocationDto, marker: CircleMarker, targetLayer: LayerGroup, markerRadius = 1, weightShare?: number, topRelayCount?: number) {
+function addRelayNicknameTooltip(relays: RelayLocationDto[], mostImportantRelay: RelayLocationDto, marker: CircleMarker, targetLayer: LayerGroup, markerRadius = 1, weightShare?: number, topRelayCount?: number, metric = SizeMetric.ConsensusWeight, value?: number) {
     let tooltip = `${relays.length} relays`
     const maxNicknamesShownFully = 3
     if (relays.length <= maxNicknamesShownFully) {
@@ -135,8 +138,11 @@ function addRelayNicknameTooltip(relays: RelayLocationDto[], mostImportantRelay:
     }
     if (weightShare !== undefined) {
         // With a limit the share is relative to the shown relays, not to the whole network
-        const total = topRelayCount !== undefined ? `of the top ${topRelayCount} consensus weight` : "of the consensus weight"
-        tooltip += ` (${formatWeightShare(weightShare)} ${total})`
+        const label = sizeMetricOptions.find(option => option.metric === metric)?.label.toLowerCase() ?? "consensus weight"
+        const total = topRelayCount !== undefined ? `of the top ${topRelayCount} ${label}` : `of the ${label}`
+        // The consensus weight has no unit, the others are shown with theirs
+        const absolute = metric !== SizeMetric.ConsensusWeight && value !== undefined ? `${formatMetric(value, metric)}, ` : ""
+        tooltip += ` (${absolute}${formatWeightShare(weightShare)} ${total})`
     }
 
     const hoverRadius = Math.max(15, markerRadius);

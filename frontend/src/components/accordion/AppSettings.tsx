@@ -39,6 +39,7 @@ import {countryUsageAtom} from "../leaflet/country-usage-atoms";
 import {filteredRelaysAtom, shownRelayCountAtom} from "../leaflet/LeafletLayers";
 import {OfflineDataSettings} from "./OfflineDataSettings";
 import {RelayTypeColorInput} from "./RelayTypeColorInput";
+import {metricAvailable, SizeMetric, sizeMetricOptions} from "../../util/relay-metrics";
 
 interface Props {
     elevation: number
@@ -138,8 +139,9 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
     const nameOfSetting = nameOfFactory<Settings>()
     const {ariaKeyShortcuts, keys: shortcutKeys} = searchShortcut()
     const relayTypes = [RelayType.Exit, RelayType.Guard, RelayType.Other]
-    // Days that were not reprocessed yet have no weights, then the weight settings would do nothing
-    const weightsAvailable = filteredRelays.some(relay => relay.consensusWeight != null)
+    // Days without values for the chosen metric (e.g. no traffic yet) can not size the markers
+    const weightsAvailable = metricAvailable(filteredRelays, settings.sizeMetric)
+    const sizeMetricOption = sizeMetricOptions.find(option => option.metric === settings.sizeMetric) ?? sizeMetricOptions[0]
     // The scale only explains the map while the layer is shown and the day has estimates
     const usageScaleActive = settings.showCountryUsage && countryUsage !== undefined && countryUsage.usage.length > 0
     const shownRelayTypes = relayTypes.filter(relayType => settings.showRelayTypes[relayType])
@@ -216,7 +218,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                 </RelayLimitInfo>}
             {weightLimitActive &&
                 <RelayLimitInfo onShowAll={() => setSettings({...settings, topRelayCount: undefined})}>
-                    Top consensus weight: {shownRelayCount.shown}/{shownRelayCount.total} relays
+                    Top {sizeMetricOption.label.toLowerCase()}: {shownRelayCount.shown}/{shownRelayCount.total} relays
                 </RelayLimitInfo>}
             {hiddenRelayTypes.length > 0 &&
                 <RelayLimitInfo onShowAll={() => setSettings({
@@ -262,12 +264,25 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     aria-controls="consensus-weight-content"
                     id="consensus-weight-header"
                 >
-                    <Typography className={"heading"}>Consensus weight</Typography>
+                    <Typography className={"heading"}>Relay size</Typography>
                 </AccordionSummary>
                 <AccordionDetails sx={detailsSx}>
                     <FormGroup>
+                        <TextField
+                            select
+                            size="small"
+                            label="Size by"
+                            value={settings.sizeMetric}
+                            onChange={event => setSettings({...settings, sizeMetric: event.target.value as SizeMetric})}
+                            helperText={sizeMetricOption.description}
+                            sx={{mb: 1}}
+                        >
+                            {sizeMetricOptions.map(option =>
+                                <MenuItem key={option.metric} value={option.metric}>{option.label}</MenuItem>
+                            )}
+                        </TextField>
                         <Tooltip
-                            title={"Sizes the markers by the weight directory authorities assign to a relay. Tor clients use it to pick relays, so it shows how likely a relay is picked, not how much traffic it carried."}
+                            title={`Sizes the markers by the ${sizeMetricOption.label.toLowerCase()} of the relays at a location.`}
                             placement={"left"}
                             enterDelay={tooltipTimeDelay}
                             describeChild
@@ -280,7 +295,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                         </Tooltip>
                         {!weightsAvailable &&
                             <Typography variant="body1" sx={{my: 1}}>
-                                There are no consensus weights for this day yet.
+                                There is no {sizeMetricOption.label.toLowerCase()} for this day yet.
                             </Typography>
                         }
                         <TextField

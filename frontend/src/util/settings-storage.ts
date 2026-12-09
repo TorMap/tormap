@@ -1,4 +1,5 @@
 import {Settings, topRelayCountOptions} from "../types/settings";
+import {SizeMetric} from "./relay-metrics";
 
 export const settingsStorageKey = "tormap.settings.v1"
 
@@ -40,7 +41,7 @@ export function parseStoredSettings(json: string | null, defaults: Settings): Se
     }
     if (!isObject(stored)) return defaults
 
-    const booleanSetting = (key: "sortCountry" | "sortFamily" | "sortAutonomousSystem" | "aggregateCoordinates" | "heatMap" | "sizeByWeight" | "showCountryUsage") =>
+    const booleanSetting = (key: "sortCountry" | "sortFamily" | "sortAutonomousSystem" | "aggregateCoordinates" | "heatMap" | "sizeByWeight" | "showCountryUsage" | "showTrafficAnimation") =>
         isBoolean(stored[key]) ? stored[key] : defaults[key]
 
     return {
@@ -55,6 +56,10 @@ export function parseStoredSettings(json: string | null, defaults: Settings): Se
         aggregateCoordinates: booleanSetting("aggregateCoordinates"),
         heatMap: booleanSetting("heatMap"),
         sizeByWeight: booleanSetting("sizeByWeight"),
+        sizeMetric: Object.values(SizeMetric).includes(stored.sizeMetric as SizeMetric)
+            ? stored.sizeMetric as SizeMetric
+            : defaults.sizeMetric,
+        showTrafficAnimation: booleanSetting("showTrafficAnimation"),
         showCountryUsage: booleanSetting("showCountryUsage"),
         topRelayCount: topRelayCountOptions.includes(stored.topRelayCount as number)
             ? stored.topRelayCount as number

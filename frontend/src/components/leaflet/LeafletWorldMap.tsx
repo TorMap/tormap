@@ -3,11 +3,13 @@ import React, {FunctionComponent, useCallback, useEffect, useState} from "react"
 
 import {useDate} from "../../context/date-context";
 import {useSnackbar} from "../../context/snackbar-context";
-import {RelayLocationDto} from "../../dto/relay";
+import {RelayLocationDto, RelayTrafficDto} from "../../dto/relay";
 import {SnackbarMessage} from "../../types/ui";
 import {startServiceWorker} from "../../pwa/register";
 import {isOffline, offlineSnackbarKey, onceOnline, useOffline} from "../../util/online";
 import {readPermalink, writePermalink} from "../../util/permalink";
+import {withTraffic} from "../../util/api-v1";
+import {backend} from "../../util/util";
 import {clearDayRelays, DayRelays, loadDayRelays, loadedDayRelays} from "../../util/day-relays";
 import {dayRelaysAtom} from "../dialogs/relay/relay-details-atoms";
 import {DayComparisonLayer} from "../comparison/DayComparisonLayer";
@@ -33,6 +35,17 @@ This prevents the case that multiple dates get loaded and the last received date
 Instead, only the last selected date will be drawn.
  */
 let latestRequestTimestamp: number | undefined = undefined
+
+/** How long a day must stay selected before its traffic is requested */
+const trafficDelayMillis = 300
+
+/**
+ * The traffic per relay of a day. It is optional: older backends and days before the traffic import have none.
+ */
+const loadDayTraffic = (day: string): Promise<RelayTrafficDto[] | undefined> =>
+    backend.get<RelayTrafficDto[]>(`/v1/days/${day}/traffic`)
+        .then(response => Array.isArray(response.data) ? response.data : undefined)
+        .catch(() => undefined)
 
 const defaultCenter: [number, number] = [30, 0]
 const defaultZoom = 3
@@ -77,10 +90,23 @@ export const LeafletWorldMap: FunctionComponent<Props> = ({setIsLoading}) => {
     useEffect(() => {
         if (!selectedDate) return
         const currentTimeStamp = Date.now()
+        // The request may fail after this effect was cleaned up, then it must not wait for going online anymore
+        let active = true
+        let trafficTimer: ReturnType<typeof setTimeout> | undefined
         const show = (dayRelays: DayRelays) => {
             setRelays(dayRelays.relays)
             setDayRelays({day: selectedDate, relays: dayRelays.relays})
             setRelaysCachedAt(dayRelays.cachedAt)
+            // The map does not wait for the traffic, it is added once it arrived. It is only requested when the day
+            // stays selected for a moment, so the timeline playback does not download the traffic of every day.
+            trafficTimer = setTimeout(() => {
+                loadDayTraffic(selectedDate).then(traffic => {
+                    if (!active || currentTimeStamp !== latestRequestTimestamp || !traffic?.length) return
+                    const relaysWithTraffic = withTraffic(dayRelays.relays, traffic)
+                    setRelays(relaysWithTraffic)
+                    setDayRelays({day: selectedDate, relays: relaysWithTraffic})
+                })
+            }, trafficDelayMillis)
         }
         // A preloaded day (e.g. while the timeline plays) is shown at once, without a loading animation
         const loaded = loadedDayRelays(selectedDate)
@@ -88,10 +114,11 @@ export const LeafletWorldMap: FunctionComponent<Props> = ({setIsLoading}) => {
             latestRequestTimestamp = currentTimeStamp
             setIsLoading(false)
             show(loaded)
-            return
+            return () => {
+                active = false
+                clearTimeout(trafficTimer)
+            }
         }
-        // The request may fail after this effect was cleaned up, then it must not wait for going online anymore
-        let active = true
         let cancelOnlineRetry: (() => void) | undefined
         setIsLoading(true)
         loadDayRelays(selectedDate).then(dayRelays => {
@@ -113,6 +140,7 @@ export const LeafletWorldMap: FunctionComponent<Props> = ({setIsLoading}) => {
         latestRequestTimestamp = currentTimeStamp
         return () => {
             active = false
+            clearTimeout(trafficTimer)
             cancelOnlineRetry?.()
         }
     }, [selectedDate, enqueueSnackbar, closeSnackbar, setIsLoading, refreshDayCount, setDayRelays])

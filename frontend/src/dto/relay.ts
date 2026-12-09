@@ -16,6 +16,40 @@ export interface RelayV1Dto {
     consensusWeight?: number | null
     autonomousSystemNumber?: number | null
     familyId?: number | null
+    /**
+     * Bytes per second the relay observed itself, from its latest server descriptor of the month. Self-reported
+     * capacity, not measured traffic. Missing from older backends and for relays without details in the month.
+     */
+    bandwidthObserved?: number | null
+}
+
+/**
+ * The bytes a relay read and wrote on a day (UTC), as API v1 returns them (`/v1/days/{day}/traffic`). Relays report
+ * them in their extra-info descriptors.
+ */
+export interface RelayTrafficDto {
+    fingerprint: string
+    readBytes: number
+    writtenBytes: number
+}
+
+/**
+ * The bytes a relay read and wrote on a day (`/v1/relays/{fingerprint}/traffic?month=`)
+ */
+export interface DailyTrafficDto {
+    day: string
+    readBytes: number
+    writtenBytes: number
+}
+
+/**
+ * The `bandwidth-weights` of the first consensus of a day (`/v1/days/{day}/bandwidth-weights`). Tor clients use them
+ * with the consensus weights to pick guard, middle and exit relays. The values are fractions of `scale`.
+ */
+export interface BandwidthWeightsDto {
+    day: string
+    scale: number
+    weights: Record<string, number>
 }
 
 /**
@@ -49,6 +83,22 @@ export interface RelayLocationDto {
      * The number of the autonomous system the relay is located in. Missing for unknown systems.
      */
     asNumber?: number | null
+
+    /**
+     * Bytes per second the relay observed itself (self-reported capacity, not measured traffic). Missing if unknown.
+     * Named differently from `RelayDetailsDto.bandwidthObserved`, so both can be merged into one object.
+     */
+    observedBandwidth?: number | null
+
+    /**
+     * Bytes the relay wrote on the day, as reported in its extra-info descriptors. Missing if unknown.
+     */
+    writtenBytes?: number | null
+
+    /**
+     * Bytes the relay read on the day, as reported in its extra-info descriptors. Missing if unknown.
+     */
+    readBytes?: number | null
 }
 
 export interface AutonomousSystemDto {
