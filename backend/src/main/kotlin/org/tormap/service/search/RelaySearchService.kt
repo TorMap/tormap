@@ -1,0 +1,55 @@
+package org.tormap.service.search
+
+import org.springframework.dao.DataAccessException
+import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Service
+import org.tormap.adapter.dto.v1.RelaySearchV1Dto
+import java.sql.SQLException
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+
+/**
+ * Runs relay searches across all months. Searches are not cached, as their parameters are free, so only a few may run
+ * at once: a client that sends many broad searches can not take all database connections.
+ */
+@Service
+class RelaySearchService(private val relaySearchRepository: RelaySearchRepository) {
+    companion object {
+        const val MAX_CONCURRENT_SEARCHES = 4
+        private const val WAIT_FOR_SEARCH_SECONDS = 2L
+        private const val QUERY_CANCELED_SQL_STATE = "57014"
+    }
+
+    private val searches = Semaphore(MAX_CONCURRENT_SEARCHES)
+
+    fun search(query: RelaySearchQuery): RelaySearchV1Dto {
+        if (!searches.tryAcquire(WAIT_FOR_SEARCH_SECONDS, TimeUnit.SECONDS)) {
+            throw RelaySearchRejectedException(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "Too many searches at once. Try again later.",
+            )
+        }
+        val relays = try {
+            relaySearchRepository.search(query)
+        } catch (exception: DataAccessException) {
+            if ((exception.mostSpecificCause as? SQLException)?.sqlState == QUERY_CANCELED_SQL_STATE) {
+                throw RelaySearchRejectedException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "The search took too long. Narrow it down, e.g. with 'from' and 'to'.",
+                )
+            }
+            throw exception
+        } finally {
+            searches.release()
+        }
+        return RelaySearchV1Dto(
+            relays = relays.take(query.limit),
+            offset = query.offset,
+            limit = query.limit,
+            hasMore = relays.size > query.limit,
+        )
+    }
+}
+
+/** A valid search that was not run (429) or cancelled (503) */
+class RelaySearchRejectedException(val status: HttpStatus, message: String) : RuntimeException(message)

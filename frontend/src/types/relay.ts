@@ -1,5 +1,6 @@
 // The values are only used inside the frontend. API v1 sends flags by name, which util/api-v1.ts converts.
 import {RelayDetailsDto, RelayIdentifierDto, RelayLocationDto} from "../dto/relay";
+import type {RelaySearchMatch} from "../util/relay-search";
 
 export enum RelayFlag {
     Valid,
@@ -75,6 +76,10 @@ export const RelayTypeTooltip: Record<RelayType, string> = {
 
 export interface RelayIdentifierMatch extends RelayIdentifierDto, RelayLocationDto {
     relayType: RelayType
+    /**
+     * Which field matched the search of the relay list, if it was not the nickname
+     */
+    searchMatch?: RelaySearchMatch
 }
 
 export interface RelayDetailsMatch extends RelayDetailsDto, RelayLocationDto {

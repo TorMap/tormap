@@ -6,7 +6,22 @@ import org.springframework.transaction.annotation.Transactional
 import org.tormap.adapter.dto.DailyRelayCountDto
 import org.tormap.adapter.dto.RelayLocationDto
 import org.tormap.adapter.dto.v1.RelayV1Dto
+import java.math.BigDecimal
 import java.time.LocalDate
+
+/**
+ * A relay at a location with a type, and the days of a month it was there, see [RelayLocationRepositoryImpl.findTimelineEntries]
+ */
+interface TimelineEntry {
+    val latitude: BigDecimal
+    val longitude: BigDecimal
+
+    /** 0 other, 1 guard, 2 exit, like [org.tormap.adapter.dto.v1.TimelineMonthV1Dto.types] */
+    val type: Int
+
+    /** Bit n is set if the relay was in a consensus on day n + 1 of the month */
+    val days: Int
+}
 
 /**
  * Repository to interact with DB
@@ -53,6 +68,23 @@ interface RelayLocationRepositoryImpl : RelayLocationRepository {
             "FROM RelayLocation g GROUP BY g.day ORDER BY g.day",
     )
     fun findDailyRelayCounts(): List<DailyRelayCountDto>
+
+    /**
+     * One entry per relay, rounded location and type between [from] (inclusive) and [to] (exclusive), which must be
+     * within one month. Flags are matched like in [findDailyRelayCounts]: 5 is Exit, 7 is Guard. Ordered by
+     * fingerprint, so the response stays the same when the cache is filled again.
+     */
+    @Query(
+        nativeQuery = true,
+        value = "SELECT latitude, longitude, type, CAST(bit_or(day_bit) AS integer) AS days FROM (" +
+            "SELECT fingerprint, round(latitude, 2) AS latitude, round(longitude, 2) AS longitude, " +
+            "CASE WHEN concat(', ', flags, ', ') LIKE '%, 5, %' THEN 2 " +
+            "WHEN concat(', ', flags, ', ') LIKE '%, 7, %' THEN 1 ELSE 0 END AS type, " +
+            "CAST(1 AS bigint) << (CAST(extract(DAY FROM day) AS integer) - 1) AS day_bit " +
+            "FROM relay_location WHERE day >= :from AND day < :to" +
+            ") AS t GROUP BY fingerprint, latitude, longitude, type ORDER BY fingerprint, latitude, longitude, type",
+    )
+    fun findTimelineEntries(from: LocalDate, to: LocalDate): List<TimelineEntry>
 
     @Query("SELECT DISTINCT fingerprint FROM RelayLocation WHERE day = :day")
     fun findDistinctFingerprintsByDay(day: LocalDate): Set<String>

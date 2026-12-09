@@ -4,6 +4,7 @@ import "vitest-browser-react";
 import {afterEach, beforeEach, expect} from "vitest";
 
 import {clearRelayMonthsCache} from "../components/dialogs/relay/RelayMonths";
+import {clearDayRelays} from "../util/day-relays";
 import {mockBackend} from "./mock-backend";
 
 beforeEach(() => {
@@ -16,6 +17,8 @@ beforeEach(() => {
     // The relay details show the months of the relay. Without a test's own mock, a relay has no history.
     mockBackend.onGet(/^\/v1\/relays\/[0-9A-F]{40}\/months$/, [])
     clearRelayMonthsCache()
+    // Days loaded by one test must not answer the requests of the next
+    clearDayRelays()
 })
 
 afterEach(() => {

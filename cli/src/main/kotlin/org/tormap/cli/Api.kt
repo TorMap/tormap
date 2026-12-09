@@ -111,6 +111,19 @@ class ApiClient(
         return get("v1/relays/$fingerprint/months")?.objects("v1/relays/$fingerprint/months") ?: JsonArray(emptyList())
     }
 
+    /**
+     * One page of a relay search across all months (`/v1/search/relays`). The parameters are passed on as given; the
+     * server validates them and answers malformed ones with a message.
+     */
+    fun searchRelays(parameters: List<Pair<String, String>>): JsonObject {
+        val query = parameters.joinToString("&") { (name, value) -> "$name=${encode(value)}" }
+        val path = "v1/search/relays?$query"
+        val page = required(path) as? JsonObject ?: throw unexpected("v1/search/relays")
+        if (page["relays"] !is JsonArray) throw unexpected("v1/search/relays")
+        page["relays"]!!.objects("v1/search/relays")
+        return page
+    }
+
     fun family(id: Long): JsonArray = get("v1/families/$id")?.objects("v1/families/$id") ?: JsonArray(emptyList())
 
     fun autonomousSystems(month: String): JsonArray =
