@@ -20,6 +20,7 @@ class SchedulingService(
     private val descriptorFileService: DescriptorFileService,
     private val countryUsageService: CountryUsageService,
     private val relayEventService: RelayEventService,
+    private val relayTrafficImportService: RelayTrafficImportService,
 ) {
     /**
      * The most recent 3 days of descriptors equals about 175 MB.
@@ -60,6 +61,19 @@ class SchedulingService(
         descriptorConfig.archiveRelayServers,
         DescriptorType.ARCHIVE_RELAY_SERVER,
     )
+
+    /**
+     * The extra-info descriptors of the most recent 3 days, about 150 MB. Only the traffic per relay and day is stored.
+     */
+    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.HOURS)
+    fun recentRelayTraffic() = relayTrafficImportService.importRecent()
+
+    /**
+     * The extra-info archives of all years are about 50 GB. Each month is downloaded, imported (about 2–3 min) and
+     * deleted, newest first. The first run takes several hours, later runs only fetch the archive of the current month.
+     */
+    @Scheduled(fixedDelay = 12, timeUnit = TimeUnit.HOURS)
+    fun archiveRelayTraffic() = relayTrafficImportService.importArchives()
 
     /**
      * The first run downloads the complete history from Tor Metrics (~40 MB), later runs only the latest days.

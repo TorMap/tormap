@@ -3,6 +3,7 @@ package org.tormap.service
 import org.springframework.stereotype.Service
 import org.tormap.database.entity.RelayDetails
 import org.tormap.database.entity.RelayLocation
+import org.tormap.database.repository.ConsensusBandwidthWeightsRepository
 import org.tormap.database.repository.RelayDetailsRepository
 import org.tormap.database.repository.RelayLocationRepositoryImpl
 import org.tormap.util.PathSelection
@@ -21,6 +22,7 @@ class DescriptorProcessingService(
     private val relayLocationRepositoryImpl: RelayLocationRepositoryImpl,
     private val relayDetailsRepository: RelayDetailsRepository,
     private val ipLookupService: IpLookupService,
+    private val consensusBandwidthWeightsRepository: ConsensusBandwidthWeightsRepository,
 ) {
     private val logger = logger()
     fun processDescriptor(descriptor: Descriptor): ProcessedDescriptorInfo {
@@ -60,6 +62,8 @@ class DescriptorProcessingService(
             else -> relayLocationRepositoryImpl.findDistinctFingerprintsWithoutConsensusWeightByDay(descriptorDay)
         }
         val bandwidthWeights = descriptor.bandwidthWeights
+        // The weights of the first consensus of a day are kept, like the relays first seen on the day
+        bandwidthWeights?.let { consensusBandwidthWeightsRepository.insertIfAbsent(descriptorDay, it) }
         val relayLocationsToInsert = mutableListOf<RelayLocation>()
         val missingWeights = linkedMapOf<String, Pair<Long, Long?>>()
         descriptor.statusEntries.forEach {
