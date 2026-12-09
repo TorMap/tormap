@@ -1,11 +1,12 @@
 import {Close as CloseIcon, Settings as SettingsIcon} from "@mui/icons-material";
-import {AppBar, Box, Button, Dialog, DialogActions, Fab, IconButton, Toolbar, Typography} from "@mui/material";
+import {AppBar, Box, Button, Dialog, DialogActions, Fab, IconButton, Paper, Toolbar, Typography} from "@mui/material";
 import {useAtomValue} from "jotai";
 import {FunctionComponent, useState} from "react";
 
 import {SlideUpTransition} from "../../types/ui";
 import {AppSettings} from "../accordion/AppSettings";
 import {MapStats} from "../accordion/MapStats";
+import {PlaybackControls} from "../date/PlaybackControls";
 import {ResponsiveDatePicker} from "../date/ResponsiveDatePicker";
 import {relaySearchOnMapAtom} from "../dialogs/relay/relay-details-atoms";
 
@@ -26,6 +27,18 @@ export const OverlaySmall: FunctionComponent = () => {
 
     return (
         <Box>
+            {/* Small screens have no date slider, so the timeline controls show the selected day */}
+            <Paper elevation={6} sx={{
+                position: "fixed",
+                bottom: 28,
+                left: "50%",
+                transform: "translateX(-50%)",
+                borderRadius: 6,
+                pl: 0.5,
+                pr: 0.5,
+            }}>
+                <PlaybackControls showDay={true}/>
+            </Paper>
             <Fab
                 size={"large"}
                 color={"primary"}

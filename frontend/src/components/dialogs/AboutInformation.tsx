@@ -39,6 +39,7 @@ export const showAboutDialogAtom = atom(false)
  */
 const keyboardShortcuts = (): [string, string][] => [
     [`${searchShortcut().label} or /`, "Search relays"],
+    ["Space", "Play or pause the timeline"],
     ["← / →", "Previous or next day"],
     ["Page Down / Page Up", "One month back or forward"],
     ["Home / End", "First or latest day"],

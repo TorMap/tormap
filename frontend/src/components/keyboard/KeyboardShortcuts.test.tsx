@@ -115,11 +115,12 @@ describe("KeyboardShortcuts", () => {
         await renderWithProviders(<Harness/>)
         await expect.element(selectedDate()).toHaveTextContent("2024-02-03")
 
+        mockBackend.onGet("/v1/autonomous-systems/2024-02", [])
         // Works from a text field too, like in other web apps
         await page.getByRole("textbox", {name: "other field"}).click()
         await userEvent.keyboard("{Control>}k{/Control}")
 
-        const search = page.getByRole("textbox", {name: "Nickname or fingerprint"})
+        const search = page.getByRole("textbox", {name: "Nickname, fingerprint, AS or country"})
         await expect.element(search).toHaveFocus()
         await userEvent.keyboard("bet")
         await expect.element(page.getByRole("button", {name: "beta"})).toBeVisible()
@@ -133,7 +134,7 @@ describe("KeyboardShortcuts", () => {
         await expect.element(selectedDate()).toHaveTextContent("2024-02-03")
 
         await userEvent.keyboard("/")
-        const search = page.getByRole("textbox", {name: "Nickname or fingerprint"})
+        const search = page.getByRole("textbox", {name: "Nickname, fingerprint, AS or country"})
         await expect.element(search).toHaveFocus()
         // The key itself is not typed into the search
         await expect.element(search).toHaveValue("")

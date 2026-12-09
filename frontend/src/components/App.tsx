@@ -13,6 +13,7 @@ import {backend} from "../util/util";
 import {FullscreenButton} from "./buttons/FullscreenButton";
 import {InstallAppButton} from "./buttons/InstallAppButton";
 import {DayComparisonLegend} from "./comparison/DayComparisonLegend";
+import {TimelinePlayback} from "./date/TimelinePlayback";
 import {AboutInformation} from "./dialogs/AboutInformation";
 import {KeyboardShortcuts} from "./keyboard/KeyboardShortcuts";
 import {LeafletWorldMap} from "./leaflet/LeafletWorldMap";
@@ -133,6 +134,7 @@ export const App: FunctionComponent = () => {
                 <DayComparisonLegend/>
                 <FullscreenButton/>
                 <KeyboardShortcuts/>
+                <TimelinePlayback/>
             </React.StrictMode>
         </>
     )

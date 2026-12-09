@@ -25,7 +25,7 @@ export const RelayDetailsSelectionHeader: FunctionComponent = () => {
     return (
         <Stack direction={"row"}>
             <TextField
-                label="Nickname or fingerprint"
+                label="Nickname, fingerprint, AS or country"
                 slotProps={{
                     input: {
                         startAdornment: (

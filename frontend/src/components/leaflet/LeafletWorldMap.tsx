@@ -3,14 +3,13 @@ import React, {FunctionComponent, useCallback, useEffect, useState} from "react"
 
 import {useDate} from "../../context/date-context";
 import {useSnackbar} from "../../context/snackbar-context";
-import {RelayLocationDto, RelayV1Dto} from "../../dto/relay";
+import {RelayLocationDto} from "../../dto/relay";
 import {SnackbarMessage} from "../../types/ui";
 import {startServiceWorker} from "../../pwa/register";
 import {isOffline, offlineSnackbarKey, onceOnline, useOffline} from "../../util/online";
 import {readPermalink, writePermalink} from "../../util/permalink";
-import {toRelayLocation} from "../../util/api-v1";
+import {clearDayRelays, DayRelays, loadDayRelays, loadedDayRelays} from "../../util/day-relays";
 import {dayRelaysAtom} from "../dialogs/relay/relay-details-atoms";
-import {backend} from "../../util/util";
 import {DayComparisonLayer} from "../comparison/DayComparisonLayer";
 import {CachedDataChip} from "./CachedDataChip";
 import {CountryUsageLayer} from "./CountryUsageLayer";
@@ -78,18 +77,26 @@ export const LeafletWorldMap: FunctionComponent<Props> = ({setIsLoading}) => {
     useEffect(() => {
         if (!selectedDate) return
         const currentTimeStamp = Date.now()
+        const show = (dayRelays: DayRelays) => {
+            setRelays(dayRelays.relays)
+            setDayRelays({day: selectedDate, relays: dayRelays.relays})
+            setRelaysCachedAt(dayRelays.cachedAt)
+        }
+        // A preloaded day (e.g. while the timeline plays) is shown at once, without a loading animation
+        const loaded = loadedDayRelays(selectedDate)
+        if (loaded) {
+            latestRequestTimestamp = currentTimeStamp
+            setIsLoading(false)
+            show(loaded)
+            return
+        }
         // The request may fail after this effect was cleaned up, then it must not wait for going online anymore
         let active = true
         let cancelOnlineRetry: (() => void) | undefined
         setIsLoading(true)
-        backend.get<RelayV1Dto[]>(`/v1/days/${selectedDate}/relays`).then(response => {
+        loadDayRelays(selectedDate).then(dayRelays => {
             setIsLoading(false)
-            if (currentTimeStamp === latestRequestTimestamp) {
-                const dayRelays = response.data.map(toRelayLocation)
-                setRelays(dayRelays)
-                setDayRelays({day: selectedDate, relays: dayRelays})
-                setRelaysCachedAt(response.cachedAt)
-            }
+            if (currentTimeStamp === latestRequestTimestamp) show(dayRelays)
         }).catch(() => {
             setIsLoading(false)
             if (isOffline()) {
@@ -137,7 +144,10 @@ export const LeafletWorldMap: FunctionComponent<Props> = ({setIsLoading}) => {
                 <React.StrictMode>
                     <LeafletLayers
                         relays={relays}
-                        reloadSelectedDay={useCallback(() => setRefreshDayCount(prev => prev + 1), [])}
+                        reloadSelectedDay={useCallback(() => {
+                            clearDayRelays()
+                            setRefreshDayCount(prev => prev + 1)
+                        }, [])}
                     />
                     <DayComparisonLayer/>
                     {/* Offline, the tiles would only show what the browser still has cached, a patchwork */}

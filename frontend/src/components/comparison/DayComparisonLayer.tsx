@@ -4,13 +4,12 @@ import {FunctionComponent, useEffect, useMemo, useState} from "react";
 import {useDate} from "../../context/date-context";
 import {useSettings} from "../../context/settings-context";
 import {useSnackbar} from "../../context/snackbar-context";
-import {RelayLocationDto, RelayV1Dto} from "../../dto/relay";
+import {RelayLocationDto} from "../../dto/relay";
 import {SnackbarMessage} from "../../types/ui";
 import {filterRelaysByFlags} from "../../util/aggregate-relays";
-import {toRelayLocation} from "../../util/api-v1";
 import {buildGroupChanges, diffRelays, orderDays} from "../../util/day-comparison";
 import {buildDayComparisonLayer, ensureDayComparisonPane} from "../../util/day-comparison-layer";
-import {backend} from "../../util/util";
+import {loadDayRelays} from "../../util/day-relays";
 import {dayRelaysAtom} from "../dialogs/relay/relay-details-atoms";
 import {useMap} from "../leaflet/map";
 import {dayComparisonAtom} from "./day-comparison-atoms";
@@ -34,11 +33,9 @@ export const DayComparisonLayer: FunctionComponent = () => {
     useEffect(() => {
         if (!compareDate || compareRelays?.day === compareDate) return undefined
         let active = true
-        backend.get<RelayV1Dto[]>(`/v1/days/${compareDate}/relays`).then(response => {
-            if (!active) return
-            // A proxy may answer 200 with something else than the expected list
-            if (!Array.isArray(response.data)) throw new Error("Unexpected response")
-            setCompareRelays({day: compareDate, relays: response.data.map(toRelayLocation)})
+        // Shares the memory of recently loaded days, e.g. with timeline playback
+        loadDayRelays(compareDate).then(loaded => {
+            if (active) setCompareRelays({day: compareDate, relays: loaded.relays})
         }).catch(() => {
             if (!active) return
             enqueueSnackbar(SnackbarMessage.ComparisonFailed, {variant: "error"})
