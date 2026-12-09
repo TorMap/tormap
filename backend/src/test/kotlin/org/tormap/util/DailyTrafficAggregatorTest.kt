@@ -57,6 +57,20 @@ class DailyTrafficAggregatorTest :
             rows.single().readBytes shouldBe 0
         }
 
+        "values above what a relay can move are skipped instead of overflowing the day's sum" {
+            val max = Long.MAX_VALUE
+            val rows = aggregate(
+                descriptor(
+                    a,
+                    "2024-03-06 04:00:00",
+                    "write-history 2024-03-05 12:00:00 (900 s) $max,$max,7",
+                    "read-history 2024-03-05 12:00:00 (900 s) 1,2,3",
+                ),
+            )
+            rows.single().writtenBytes shouldBe 7
+            rows.single().readBytes shouldBe 6
+        }
+
         "after a restart, an overlapping interval of the same day is skipped" {
             val rows = aggregate(
                 descriptor(a, "2024-03-06 23:00:00", "write-history 2024-03-06 22:00:00 (86400 s) 100") +

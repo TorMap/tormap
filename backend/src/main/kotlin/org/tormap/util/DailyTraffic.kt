@@ -59,7 +59,8 @@ class DailyTrafficAggregator {
         val intervalSeconds = history.intervalLength
         if (intervalSeconds <= 0 || intervalSeconds > SECONDS_PER_DAY) return
         history.bandwidthValues.forEach { (endMillis, value) ->
-            if (value < 0) return@forEach
+            // More than a relay can move, e.g. Long.MAX_VALUE: it would overflow the sum of the day
+            if (value < 0 || value > MAX_BYTES_PER_SECOND * intervalSeconds) return@forEach
             val middleSecond = Math.floorDiv(endMillis, 1000L) - intervalSeconds / 2
             val day = LocalDate.ofEpochDay(Math.floorDiv(middleSecond, SECONDS_PER_DAY))
             val slot = (Math.floorMod(middleSecond, SECONDS_PER_DAY) / SLOT_SECONDS).toInt()
@@ -75,6 +76,9 @@ class DailyTrafficAggregator {
 
     companion object {
         const val SECONDS_PER_DAY = 86_400L
+
+        /** 1 Tbit/s, far above any relay. A day of it (about 10^16 bytes) still fits a Long many times over. */
+        const val MAX_BYTES_PER_SECOND = 125_000_000_000L
         private const val SLOT_SECONDS = 900L
         private const val SLOTS_PER_DAY = (SECONDS_PER_DAY / SLOT_SECONDS).toInt()
 

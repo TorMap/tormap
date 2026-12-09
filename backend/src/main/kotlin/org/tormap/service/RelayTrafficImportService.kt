@@ -47,7 +47,18 @@ class RelayTrafficImportService(
                 descriptorConfig.archiveRelayExtraInfosFromMonth,
             )
             logger.info("... Importing relay traffic from {} extra-info archives", pending.size)
-            pending.forEach { (path, fileNode) -> importArchive(index.path, path, fileNode) }
+            pending.forEach { (path, fileNode) ->
+                // One failing archive must not keep the older ones from being imported
+                try {
+                    importArchive(index.path, path, fileNode)
+                } catch (exception: Exception) {
+                    logger.error(
+                        "Could not import relay traffic from {}, trying again in the next run! {}",
+                        path,
+                        exception.message,
+                    )
+                }
+            }
             logger.info("Finished importing relay traffic from extra-info archives")
         } catch (exception: Exception) {
             logger.error("Could not import relay traffic from extra-info archives! {}", exception.message)
