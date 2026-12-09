@@ -1,7 +1,6 @@
 package org.tormap.service.search
 
-import java.time.YearMonth
-import java.time.format.DateTimeParseException
+import org.tormap.util.CanonicalDates
 
 /**
  * A validated search for relays across all months. Built from untrusted request parameters by [parse], which throws an
@@ -127,12 +126,7 @@ data class RelaySearchQuery(
         }
 
         private fun parseMonth(month: String, name: String): String {
-            val yearMonth = try {
-                YearMonth.parse(month)
-            } catch (_: DateTimeParseException) {
-                null
-            }
-            invalidIf(yearMonth == null || yearMonth.toString() != month, "'$name' must be a month like 2024-05.")
+            invalidIf(CanonicalDates.parseMonth(month) == null, "'$name' must be a month like 2024-05.")
             return month
         }
 

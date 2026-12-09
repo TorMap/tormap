@@ -1,5 +1,6 @@
 package org.tormap.config
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import jakarta.servlet.FilterChain
@@ -28,6 +29,18 @@ class TransientErrorNoStoreFilterTest :
             cacheControlAfter { it.status = 503 } shouldBe "no-store"
             cacheControlAfter { it.sendError(503, "Too many map images are being drawn.") } shouldBe "no-store"
             cacheControlAfter { it.sendError(500) } shouldBe "no-store"
+        }
+
+        "an exception that leaves the handler is not stored by shared caches" {
+            val response = MockHttpServletResponse().apply { setHeader(HttpHeaders.CACHE_CONTROL, publicCache) }
+            shouldThrow<IllegalStateException> {
+                filter.doFilter(
+                    MockHttpServletRequest("GET", "/v1/days/2024-05-01/relays"),
+                    response,
+                    FilterChain { _, _ -> throw IllegalStateException("database unavailable") },
+                )
+            }
+            response.getHeader(HttpHeaders.CACHE_CONTROL) shouldBe "no-store"
         }
 
         "successful and deterministic responses keep the public header" {

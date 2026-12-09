@@ -12,11 +12,19 @@ import org.springframework.web.filter.OncePerRequestFilter
 /**
  * Replaces the public Cache-Control header, which [HttpCachingConfig] sets before the handler runs, with no-store when
  * the response turns out to be a transient error (429 or 5xx, e.g. a busy relay search or map renderer). Otherwise a
- * shared cache could serve that error to everyone for the whole max-age.
+ * shared cache could serve that error to everyone for the whole max-age. An exception that leaves the handler (e.g. a
+ * database error) becomes a 500 in the servlet container, outside the wrapper, so it gets no-store as well.
  */
 class TransientErrorNoStoreFilter : OncePerRequestFilter() {
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
-        chain.doFilter(request, NoStoreOnTransientError(response))
+        try {
+            chain.doFilter(request, NoStoreOnTransientError(response))
+        } catch (e: Exception) {
+            if (!response.isCommitted) {
+                response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().headerValue)
+            }
+            throw e
+        }
     }
 
     private class NoStoreOnTransientError(response: HttpServletResponse) : HttpServletResponseWrapper(response) {
