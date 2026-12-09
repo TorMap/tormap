@@ -138,4 +138,14 @@ class CacheServiceTest(
         familiesCache.get("2024-02") shouldBe null
         familiesCache.get("2024-03") shouldNotBe null
     }
+
+    "the timeline of reprocessed and evicted months is cleared" {
+        val timelineCache = cacheManager.getCache(CacheConfig.API_V1_TIMELINE_PER_MONTH)!!
+        listOf("2024-01", "2024-02", "2024-03").forEach { timelineCache.put(it, listOf<Any>()) }
+        cacheService.cacheRelayLocationsPerDay(setOf("2024-01")).get()
+        cacheService.evictRelayLocationsPerDay(setOf("2024-02")).get()
+        timelineCache.get("2024-01") shouldBe null
+        timelineCache.get("2024-02") shouldBe null
+        timelineCache.get("2024-03") shouldNotBe null
+    }
 })

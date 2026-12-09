@@ -400,6 +400,46 @@
         "summary" : "Returns the number of relays (total, exit, guard, other) per day, optionally limited to a range of days.",
         "tags" : [ "API v1" ]
       }
+    },
+    "/v1/timeline/{month}" : {
+      "get" : {
+        "operationId" : "getTimelineMonth",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "month",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimelineMonthV1Dto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns where relays were on each day of a month (like 2024-05), as compact parallel arrays of location, type and the days each relay was online.",
+        "tags" : [ "API v1" ]
+      }
     }
   },
   "components" : {
@@ -686,6 +726,49 @@
           }
         },
         "required" : [ "country", "fingerprint", "flags", "lat", "long" ]
+      },
+      "TimelineMonthV1Dto" : {
+        "type" : "object",
+        "description" : "The relays of a month as parallel arrays, one entry per relay, location and type.",
+        "properties" : {
+          "days" : {
+            "type" : "array",
+            "description" : "Days of the month each entry was in a consensus, as bits: bit 0 (value 1) is the 1st day, bit 30 the 31st.",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "latitudes" : {
+            "type" : "array",
+            "description" : "Latitude of each entry, rounded to 2 decimals.",
+            "items" : {
+              "type" : "number",
+              "format" : "double"
+            }
+          },
+          "longitudes" : {
+            "type" : "array",
+            "description" : "Longitude of each entry, rounded to 2 decimals.",
+            "items" : {
+              "type" : "number",
+              "format" : "double"
+            }
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "The month, like 2024-05."
+          },
+          "types" : {
+            "type" : "array",
+            "description" : "Type of each entry: 0 other, 1 guard, 2 exit.",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "days", "latitudes", "longitudes", "month", "types" ]
       }
     }
   }
