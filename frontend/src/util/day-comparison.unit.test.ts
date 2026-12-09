@@ -6,6 +6,7 @@ import {
     ComparisonPreset,
     describeGroupChange,
     diffRelays,
+    distanceKm,
     findPresetDay,
     formatPercentChange,
     formatSigned,
@@ -34,6 +35,23 @@ describe("diffRelays", () => {
         expect(diff.disappeared.map(r => r.fingerprint)).toEqual(["B"])
         expect(diff.moved).toEqual([{before: before[2], after: after[1]}])
         expect(diff.unchangedCount).toBe(1)
+    })
+
+    it("ignores small shifts of the geolocation within a country", () => {
+        // About 11 km apart, e.g. after a monthly update of the geolocation database
+        const diff = diffRelays([relay("A", {lat: 50, long: 8})], [relay("A", {lat: 50.1, long: 8})])
+        expect(diff.moved).toEqual([])
+        expect(diff.unchangedCount).toBe(1)
+    })
+
+    it("counts a move to another country even if it is short", () => {
+        const diff = diffRelays([relay("A", {lat: 50, long: 8})], [relay("A", {lat: 50.1, long: 8, country: "FR"})])
+        expect(diff.moved).toHaveLength(1)
+    })
+
+    it("measures distances along the great circle", () => {
+        // Berlin to Paris, about 878 km
+        expect(distanceKm(relay("A", {lat: 52.52, long: 13.405}), relay("B", {lat: 48.857, long: 2.352}))).toBeCloseTo(878, -1)
     })
 
     it("treats every relay as appeared or disappeared if one day is empty", () => {

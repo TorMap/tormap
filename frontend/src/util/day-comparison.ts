@@ -27,15 +27,33 @@ export interface RelayDiff {
     disappeared: RelayLocationDto[]
 
     /**
-     * Relays of both days whose coordinates changed, e.g. after a new IP address or a better geolocation
+     * Relays of both days in another country or at least `minMoveDistanceKm` away, e.g. after a new IP address
      */
     moved: MovedRelay[]
 
     /**
-     * Relays of both days at the same coordinates
+     * Relays of both days that did not move
      */
     unchangedCount: number
 }
+
+// The geolocation database is updated monthly, so the coordinates of many relays shift a little between months
+// without a new location. Shorter shifts within the same country are not shown as a move.
+export const minMoveDistanceKm = 50
+
+/**
+ * The great-circle distance between two relays in kilometers
+ */
+export const distanceKm = (a: RelayLocationDto, b: RelayLocationDto): number => {
+    const toRadians = (degrees: number) => degrees * Math.PI / 180
+    const dLat = toRadians(b.lat - a.lat)
+    const dLong = toRadians(b.long - a.long)
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRadians(a.lat)) * Math.cos(toRadians(b.lat)) * Math.sin(dLong / 2) ** 2
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+const hasMoved = (before: RelayLocationDto, after: RelayLocationDto) =>
+    before.country !== after.country || distanceKm(before, after) >= minMoveDistanceKm
 
 /**
  * The relays that appeared, disappeared or moved from one day to another. Relays are matched by fingerprint.
@@ -51,7 +69,7 @@ export const diffRelays = (before: RelayLocationDto[], after: RelayLocationDto[]
     for (const relay of after) {
         const previous = beforeByFingerprint.get(relay.fingerprint)
         if (!previous) appeared.push(relay)
-        else if (previous.lat !== relay.lat || previous.long !== relay.long) moved.push({before: previous, after: relay})
+        else if (hasMoved(previous, relay)) moved.push({before: previous, after: relay})
         else unchangedCount++
     }
     const disappeared = before.filter(relay => !afterFingerprints.has(relay.fingerprint))

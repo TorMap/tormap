@@ -86,7 +86,7 @@ export const DayComparisonPanel: FunctionComponent<Props> = ({elevation}) => {
                     <Typography>Compare days</Typography>
                 </Box>
             </AccordionSummary>
-            <AccordionDetails id="day-comparison-content">
+            <AccordionDetails id="day-comparison-content" sx={{padding: "0px 16px 20px 16px"}}>
                 <Typography variant="body2" color="text.secondary" sx={{mb: 1}}>
                     Marks the relays that appeared, disappeared or moved between {selectedDate ?? "the selected day"} and
                     a second day.

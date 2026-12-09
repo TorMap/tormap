@@ -58,7 +58,8 @@ export const OverlaySmall: FunctionComponent = () => {
                     </Toolbar>
                 </AppBar>
                 <ResponsiveDatePicker largeScreen={false} />
-                <Box sx={{padding: 1}}>
+                {/* The bottom padding lets the last rows scroll above the fixed back button */}
+                <Box sx={{padding: 1, paddingBottom: 10}}>
                     <AppSettings elevation={0}/>
                     <DayComparisonPanel elevation={0}/>
                     <Box sx={{height: "10px"}}/>
