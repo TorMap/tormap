@@ -1,4 +1,4 @@
-import {CompareArrows as CompareArrowsIcon, ExpandMore as ExpandMoreIcon} from "@mui/icons-material";
+import {ExpandMore as ExpandMoreIcon} from "@mui/icons-material";
 import {
     Accordion,
     AccordionDetails,
@@ -81,10 +81,7 @@ export const DayComparisonPanel: FunctionComponent<Props> = ({elevation}) => {
                 aria-controls="day-comparison-content"
                 id="day-comparison-header"
             >
-                <Box sx={{display: "flex", alignItems: "center", gap: 1}}>
-                    <CompareArrowsIcon/>
-                    <Typography>Compare days</Typography>
-                </Box>
+                <Typography>Compare days</Typography>
             </AccordionSummary>
             <AccordionDetails sx={{padding: "0px 16px 20px 16px"}}>
                 <Typography variant="body2" color="text.secondary" sx={{mb: 1}}>
