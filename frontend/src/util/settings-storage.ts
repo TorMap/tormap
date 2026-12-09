@@ -1,4 +1,4 @@
-import {Settings, topRelayCountOptions} from "../types/settings";
+import {CountryMetric, Settings, topRelayCountOptions} from "../types/settings";
 
 export const settingsStorageKey = "tormap.settings.v1"
 
@@ -56,6 +56,9 @@ export function parseStoredSettings(json: string | null, defaults: Settings): Se
         heatMap: booleanSetting("heatMap"),
         sizeByWeight: booleanSetting("sizeByWeight"),
         showCountryUsage: booleanSetting("showCountryUsage"),
+        countryMetric: Object.values(CountryMetric).includes(stored.countryMetric as CountryMetric)
+            ? stored.countryMetric as CountryMetric
+            : defaults.countryMetric,
         topRelayCount: topRelayCountOptions.includes(stored.topRelayCount as number)
             ? stored.topRelayCount as number
             : defaults.topRelayCount,

@@ -21,13 +21,15 @@ import {useSettings} from "../../context/settings-context";
 import {AutonomousSystemIcon, CoordinatesIcon, EarthIcon, HeatmapIcon, RelayFamilyIcon} from "../../types/icons";
 import {RelayFlagLabel, RelayType, RelayTypeLabel, RelayTypeTooltip} from "../../types/relay";
 import {
+    CountryMetric,
+    countryMetricOptions,
     relayMustIncludeFlagOptions,
     relaysMustIncludeFlagInput,
     Settings,
     showRelayTypesInput,
     topRelayCountOptions
 } from "../../types/settings";
-import {usageColorGradient} from "../../util/country-usage";
+import {metricScaleLabels, noDataColor, usageColorGradient} from "../../util/country-usage";
 import {searchShortcut} from "../../util/keyboard";
 import {nameOfFactory} from "../../util/util";
 import {DayComparisonPanel} from "../comparison/DayComparisonPanel";
@@ -35,7 +37,7 @@ import {ExternalLink} from "../link/ExternalLink";
 import {useAtom, useSetAtom} from "jotai";
 import {autonomousSystemSelectionAtom, familySelectionAtom, groupsOnMapAtom} from "../dialogs/group-selection-atoms";
 import {openRelaySearchAtom, relaySearchOnMapAtom} from "../dialogs/relay/relay-details-atoms";
-import {countryUsageAtom} from "../leaflet/country-usage-atoms";
+import {countryLayerShownAtom, countryUsageAtom} from "../leaflet/country-usage-atoms";
 import {filteredRelaysAtom, shownRelayCountAtom} from "../leaflet/LeafletLayers";
 import {OfflineDataSettings} from "./OfflineDataSettings";
 import {RelayTypeColorInput} from "./RelayTypeColorInput";
@@ -129,6 +131,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
     const [filteredRelays] = useAtom(filteredRelaysAtom)
     const [relaySearchOnMap, setRelaySearchOnMap] = useAtom(relaySearchOnMapAtom)
     const [countryUsage] = useAtom(countryUsageAtom)
+    const [countryLayerShown] = useAtom(countryLayerShownAtom)
     const [shownRelayCount] = useAtom(shownRelayCountAtom)
     const [groupsOnMap] = useAtom(groupsOnMapAtom)
     const setFamilySelection = useSetAtom(familySelectionAtom)
@@ -140,8 +143,9 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
     const relayTypes = [RelayType.Exit, RelayType.Guard, RelayType.Other]
     // Days that were not reprocessed yet have no weights, then the weight settings would do nothing
     const weightsAvailable = filteredRelays.some(relay => relay.consensusWeight != null)
-    // The scale only explains the map while the layer is shown and the day has estimates
-    const usageScaleActive = settings.showCountryUsage && countryUsage !== undefined && countryUsage.usage.length > 0
+    // The scale only explains the map while the countries are colored
+    const usageScaleActive = settings.showCountryUsage && countryLayerShown
+    const usesEstimates = settings.countryMetric !== CountryMetric.RelaysPerMillion
     const shownRelayTypes = relayTypes.filter(relayType => settings.showRelayTypes[relayType])
     const hiddenRelayTypes = relayTypes.filter(relayType => !settings.showRelayTypes[relayType])
     const weightLimitActive = weightsAvailable && settings.sizeByWeight && settings.topRelayCount !== undefined
@@ -311,22 +315,35 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     aria-controls="country-usage-content"
                     id="country-usage-header"
                 >
-                    <Typography className={"heading"}>Tor users</Typography>
+                    <Typography className={"heading"}>Countries</Typography>
                 </AccordionSummary>
                 <AccordionDetails sx={detailsSx}>
                     <FormGroup>
-                        <Tooltip
-                            title={"An estimate by the Tor Project, based on the directory requests that relays report. It counts users that connect to Tor directly, not the traffic they cause."}
-                            placement={"left"}
-                            enterDelay={tooltipTimeDelay}
-                            describeChild
+                        <FormControlLabel
+                            control={<Switch checked={settings.showCountryUsage} onChange={changeSettings}/>}
+                            label={"Color countries"}
+                            name={nameOfSetting("showCountryUsage")}
+                        />
+                        <TextField
+                            select
+                            size="small"
+                            label="By"
+                            fullWidth
+                            value={settings.countryMetric}
+                            disabled={!settings.showCountryUsage}
+                            onChange={event => setSettings({
+                                ...settings,
+                                countryMetric: event.target.value as CountryMetric,
+                            })}
+                            sx={{mt: 1}}
                         >
-                            <FormControlLabel
-                                control={<Switch checked={settings.showCountryUsage} onChange={changeSettings}/>}
-                                label={"Color countries"}
-                                name={nameOfSetting("showCountryUsage")}
-                            />
-                        </Tooltip>
+                            {countryMetricOptions.map(option =>
+                                <MenuItem key={option.metric} value={option.metric}>{option.label}</MenuItem>
+                            )}
+                        </TextField>
+                        <Typography variant="body2" sx={{mt: 1}}>
+                            {countryMetricOptions.find(option => option.metric === settings.countryMetric)?.description}
+                        </Typography>
                     </FormGroup>
                     <Box
                         aria-disabled={!usageScaleActive}
@@ -334,30 +351,38 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     >
                         <Box
                             role="img"
-                            aria-label="Color scale from few to many users"
+                            aria-label={`Color scale from ${metricScaleLabels[settings.countryMetric][0]} to ${metricScaleLabels[settings.countryMetric][1]}`}
                             sx={{height: "8px", borderRadius: "4px", background: usageColorGradient}}
                         />
                         <Box sx={{display: "flex", justifyContent: "space-between"}}>
-                            <Typography variant="caption">few users</Typography>
-                            <Typography variant="caption">many users</Typography>
+                            <Typography variant="caption">{metricScaleLabels[settings.countryMetric][0]}</Typography>
+                            <Typography variant="caption">{metricScaleLabels[settings.countryMetric][1]}</Typography>
+                        </Box>
+                        <Box sx={{display: "flex", alignItems: "center", gap: 0.5}}>
+                            <Box sx={{width: "16px", height: "8px", borderRadius: "4px", background: noDataColor, opacity: 0.6}}/>
+                            <Typography variant="caption">no data</Typography>
                         </Box>
                     </Box>
-                    {settings.showCountryUsage && countryUsage && countryUsage.usage.length > 0 &&
+                    {settings.showCountryUsage && usesEstimates && countryUsage && countryUsage.usage.length > 0 &&
                         <Typography variant="body1" sx={{mt: 1}}>
                             Estimate based on {countryUsage.usage[0].frac}% of relays.
                             {countryUsage.usage[0].frac < 30 && " Early estimates are less reliable."}
                         </Typography>
                     }
-                    {settings.showCountryUsage && countryUsage && countryUsage.usage.length === 0 &&
+                    {settings.showCountryUsage && usesEstimates && countryUsage && countryUsage.usage.length === 0 &&
                         <Typography variant="body1" sx={{mt: 1}}>
                             {countryUsage.day} has no estimate
                         </Typography>
                     }
-                    <Box sx={{mt: 1}}>
-                        <ExternalLink
+                    <Box sx={{mt: 1, display: "flex", flexDirection: "column"}}>
+                        {usesEstimates && <ExternalLink
                             href={"https://metrics.torproject.org/reproducible-metrics.html#relay-users"}
-                            label={"Learn more"}
-                        />
+                            label={"How Tor users are estimated"}
+                        />}
+                        {settings.countryMetric !== CountryMetric.Users && <ExternalLink
+                            href={"https://data.worldbank.org/indicator/SP.POP.TOTL"}
+                            label={"Population data by the World Bank"}
+                        />}
                     </Box>
                 </AccordionDetails>
             </Accordion>
