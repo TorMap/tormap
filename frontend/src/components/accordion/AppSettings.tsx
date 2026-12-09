@@ -14,7 +14,7 @@ import {
     Tooltip,
     Typography,
 } from "@mui/material";
-import {FunctionComponent, ReactNode} from "react";
+import {FunctionComponent, ReactNode, useState} from "react";
 
 import {defaultSettings, tooltipTimeDelay} from "../../config";
 import {useSettings} from "../../context/settings-context";
@@ -40,6 +40,7 @@ import {filteredRelaysAtom, shownRelayCountAtom} from "../leaflet/LeafletLayers"
 import {OfflineDataSettings} from "./OfflineDataSettings";
 import {RelayTypeColorInput} from "./RelayTypeColorInput";
 import {metricAvailable, SizeMetric, sizeMetricOptions} from "../../util/relay-metrics";
+import {prefersReducedMotion, trafficAnimationBasisAtom} from "../leaflet/TrafficAnimationLayer";
 
 interface Props {
     elevation: number
@@ -130,6 +131,8 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
     const [filteredRelays] = useAtom(filteredRelaysAtom)
     const [relaySearchOnMap, setRelaySearchOnMap] = useAtom(relaySearchOnMapAtom)
     const [countryUsage] = useAtom(countryUsageAtom)
+    const [trafficAnimationBasis] = useAtom(trafficAnimationBasisAtom)
+    const [reducedMotion] = useState(prefersReducedMotion)
     const [shownRelayCount] = useAtom(shownRelayCountAtom)
     const [groupsOnMap] = useAtom(groupsOnMapAtom)
     const setFamilySelection = useSetAtom(familySelectionAtom)
@@ -374,6 +377,48 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                             label={"Learn more"}
                         />
                     </Box>
+                </AccordionDetails>
+            </Accordion>
+            <Accordion elevation={elevation}>
+                <AccordionSummary
+                    expandIcon={<ExpandMoreIcon/>}
+                    aria-controls="traffic-animation-content"
+                    id="traffic-animation-header"
+                >
+                    <Typography className={"heading"}>Traffic animation</Typography>
+                </AccordionSummary>
+                <AccordionDetails sx={detailsSx}>
+                    <FormGroup>
+                        <Tooltip
+                            title={"A simulation of how traffic could flow through Tor on the selected day, not real connections."}
+                            placement={"left"}
+                            enterDelay={tooltipTimeDelay}
+                            describeChild
+                        >
+                            <FormControlLabel
+                                control={<Switch checked={settings.showTrafficAnimation} onChange={changeSettings}
+                                                 disabled={reducedMotion}/>}
+                                label={"Animate simulated traffic"}
+                                name={nameOfSetting("showTrafficAnimation")}
+                            />
+                        </Tooltip>
+                    </FormGroup>
+                    <Typography variant="body2" sx={{mt: 1}}>
+                        A simulation, not real connections: circuits are built like Tor clients do, from the consensus
+                        weights of the day. Clients start in countries by the estimated Tor users, and the number of
+                        circuits follows the traffic relays reported (one circuit per second for each GB/s).
+                    </Typography>
+                    {reducedMotion &&
+                        <Typography variant="body1" sx={{mt: 1}}>
+                            Off, because your device asks for reduced motion.
+                        </Typography>}
+                    {settings.showTrafficAnimation && trafficAnimationBasis &&
+                        <Typography variant="body1" sx={{mt: 1}}>
+                            {Math.round(trafficAnimationBasis.circuitsPerSecond)} circuits per second
+                            {trafficAnimationBasis.measuredTraffic ? " from reported traffic" : " from observed bandwidth (no traffic for this day)"}.
+                            {!trafficAnimationBasis.bandwidthWeights && " This day has no bandwidth weights, only consensus weights are used."}
+                            {!trafficAnimationBasis.userEstimates && " Without user estimates, clients start in countries with relays."}
+                        </Typography>}
                 </AccordionDetails>
             </Accordion>
             <Accordion elevation={elevation} defaultExpanded>

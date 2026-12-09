@@ -17,6 +17,7 @@ import {CachedDataChip} from "./CachedDataChip";
 import {CountryUsageLayer} from "./CountryUsageLayer";
 import {LeafletLayers} from "./LeafletLayers";
 import {OfflineBasemap} from "./OfflineBasemap";
+import {TrafficAnimationLayer} from "./TrafficAnimationLayer";
 import {MapContainer, TileLayer, useMapEvents} from "./map";
 
 import 'leaflet/dist/leaflet.css';
@@ -169,6 +170,7 @@ export const LeafletWorldMap: FunctionComponent<Props> = ({setIsLoading}) => {
             >
                 <MapPermalink/>
                 <CountryUsageLayer/>
+                <TrafficAnimationLayer relays={relays}/>
                 <React.StrictMode>
                     <LeafletLayers
                         relays={relays}
