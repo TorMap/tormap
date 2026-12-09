@@ -32,6 +32,7 @@ import org.tormap.lite.LiteView
 import org.tormap.lite.Ranking
 import org.tormap.lite.RankingRow
 import org.tormap.service.RelayDetailsQueryService
+import org.tormap.service.RelayEventService
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 import java.time.YearMonth
@@ -55,6 +56,7 @@ class LiteController(
     private val countryMeta: CountryMeta,
     private val relayStatisticsController: RelayStatisticsController,
     private val countryUsageController: CountryUsageController,
+    private val relayEventService: RelayEventService,
     cacheManager: CacheManager,
     @param:Value("\${app.lite.full-version-url:https://tormap.org}")
     private val fullVersionUrl: String,
@@ -160,6 +162,7 @@ class LiteController(
             timeline = timeline(days),
             countryUsage = if (shownView.countryUsage) usageOf(day) else null,
             countryName = countryMeta::name,
+            events = relayEventService.getEvents(),
         )
         val canonicalUrl = indexedUrl?.takeIf { parameters.isEmpty() }?.let { it + LitePage.PATH }
         return html(LitePage.render(model, canonicalUrl), indexable = canonicalUrl != null)

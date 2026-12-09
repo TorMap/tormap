@@ -2,6 +2,7 @@ package org.tormap.lite
 
 import org.tormap.adapter.dto.CountryUsageDto
 import org.tormap.adapter.dto.RelayLocationDto
+import org.tormap.adapter.dto.v1.RelayEventV1Dto
 import org.tormap.database.entity.TorRelayFlag
 import java.time.LocalDate
 import java.util.Locale
@@ -29,6 +30,8 @@ class LitePageModel(
     val countryUsage: List<CountryUsageDto>? = null,
     /** The name of a country code */
     val countryName: (String) -> String = { it },
+    /** Events that may explain unusual days, oldest first */
+    val events: List<RelayEventV1Dto> = emptyList(),
 )
 
 /** The largest groups of a grouping, e.g. families */
@@ -77,6 +80,7 @@ object LitePage {
             tag("form", "method" to "get", "action" to PATH) {
                 dayControls(model)
                 model.timeline?.takeIf { it.isShown }?.let { timeline(it, view) }
+                if (model.events.isNotEmpty()) events(model.events, view, model.countryName)
                 hiddenInput("lat", view.latitudeParameter)
                 hiddenInput("lng", view.longitudeParameter)
                 hiddenInput("zoom", view.zoom.toString())
@@ -320,6 +324,57 @@ object LitePage {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * The events of the shown day, and all events in a collapsed list with links to their first day
+     */
+    private fun Html.events(events: List<RelayEventV1Dto>, view: LiteView, countryName: (String) -> String) {
+        val day = view.day
+        val ofDay = if (day ==
+            null
+        ) {
+            emptyList()
+        } else {
+            events.filter { day >= it.from && (it.to == null || day <= it.to) }
+        }
+        if (ofDay.isNotEmpty()) {
+            tag("div", "class" to "events") {
+                tag("p", "Events on $day:")
+                tag("ul") { ofDay.forEach { event(it, view, countryName) } }
+            }
+        }
+        tag("details", "class" to "events") {
+            tag("summary", "${events.size} events that may explain unusual days")
+            tag("ul") { events.asReversed().forEach { event(it, view, countryName) } }
+        }
+    }
+
+    private fun Html.event(event: RelayEventV1Dto, view: LiteView, countryName: (String) -> String) {
+        tag("li") {
+            tag("a", event.from.toString(), "href" to "$PATH?${view.withDay(event.from).toQuery()}")
+            text(
+                when {
+                    event.to == null -> " until today"
+                    event.to != event.from -> " to ${event.to}"
+                    else -> ""
+                },
+            )
+            text(": ${event.title}")
+            if (event.countries.isNotEmpty()) text(" (${event.countries.joinToString { countryName(it) }})")
+            text(" ")
+            // The links were checked to be https links without credentials (RelayEventsParser.isHttpsLink)
+            event.links.forEachIndexed { index, link ->
+                tag(
+                    "a",
+                    "source${if (event.links.size > 1) " ${index + 1}" else ""}",
+                    "href" to link,
+                    "rel" to "nofollow noopener noreferrer",
+                )
+                text(" ")
+            }
+            text("(${event.source.name}${event.source.license?.let { ", $it" } ?: ""})")
         }
     }
 

@@ -40,6 +40,16 @@ usage-statistics:
     connectTimeout: 10s
     requestTimeout: 5m
     refreshOverlapDays: 14
+relay-events:
+    # The curated list on the default branch (data/events.json), loaded once a day. The image contains a copy as fallback.
+    curated-url: https://raw.githubusercontent.com/TorMap/tormap/master/data/events.json
+    tor-metrics-feed-url: https://metrics.torproject.org/news.atom
+    # Tor Metrics timeline entries about relays and their users. Bridges and pluggable transports are left out.
+    tor-metrics-protocols: relay,OR,exit
+    # The feed is about 1 MB
+    max-feed-bytes: 16777216
+    connect-timeout: 10s
+    request-timeout: 1m
 ip-lookup:
     shouldCache: true
     locationDatabaseFile: /ip-lookup/location.mmdb
@@ -126,7 +136,7 @@ spring:
             # One thread per @Scheduled job in SchedulingService, so the jobs run in parallel.
             # Each job still waits for its own previous run to finish (fixedDelay).
             pool:
-                size: 10
+                size: 11
             thread-name-prefix: scheduling-
     datasource:
         url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/postgres}

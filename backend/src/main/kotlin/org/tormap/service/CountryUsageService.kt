@@ -6,11 +6,9 @@ import org.tormap.adapter.dto.CountryUsageRow
 import org.tormap.config.CacheConfig
 import org.tormap.config.value.UsageStatisticsConfig
 import org.tormap.database.repository.CountryUsageRepository
+import org.tormap.util.LimitedInputStream
 import org.tormap.util.UserStatsCsvParser
 import org.tormap.util.logger
-import java.io.FilterInputStream
-import java.io.IOException
-import java.io.InputStream
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -87,30 +85,6 @@ class CountryUsageService(
                 logger.warn("Skipped {} malformed lines of the Tor Metrics country usage", malformedLines)
             }
             return storedRows
-        }
-    }
-
-    /**
-     * Fails once more than [limit] bytes were read, so a wrong or manipulated response can not fill the memory or disk.
-     */
-    private class LimitedInputStream(delegate: InputStream, private val limit: Long) : FilterInputStream(delegate) {
-        private var bytesRead = 0L
-
-        override fun read(): Int {
-            val value = super.read()
-            if (value >= 0) count(1)
-            return value
-        }
-
-        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-            val read = super.read(buffer, offset, length)
-            if (read > 0) count(read.toLong())
-            return read
-        }
-
-        private fun count(bytes: Long) {
-            bytesRead += bytes
-            if (bytesRead > limit) throw IOException("The response is larger than $limit bytes")
         }
     }
 

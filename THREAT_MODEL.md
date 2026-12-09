@@ -15,9 +15,10 @@ map images it renders itself. There are no user accounts. The only privileged ro
 
 ```
 Browser ──HTTPS──> Frontend (static)            Tor Collector (HTTPS, index.json + tarballs),
-   │                                            Tor Metrics (HTTPS, one CSV)
+   │                                            Tor Metrics (HTTPS, one CSV, timeline Atom feed),
+   │                                            GitHub raw (HTTPS, curated event list)
    │                                                    │
-   └──HTTP(S) /relay/**, /v1/** ──> Backend (Spring Boot) <─────┘ scheduled pulls (hourly / 12h)
+   └──HTTP(S) /relay/**, /v1/** ──> Backend (Spring Boot) <─────┘ scheduled pulls (hourly / 12h / daily)
    Operator ── Basic auth ─> /actuator/**  │  ├──> PostgreSQL
                                            │  ├──> DNS resolver (PTR + forward lookups, per request)
                                            │  └──> New Relic OTLP (optional, outbound only: metrics, WARN/ERROR logs)
@@ -52,6 +53,7 @@ Relay data is public by design, so confidentiality of relay data is not an asset
 | 10| CI/CD and supply chain            | Dependencies, actions, Renovate PRs, AI agent instructions (developer / upstream)         | Malicious package, secret theft, prompt injection via changelogs | `.github/`, `renovate.json`, `frontend/.yarnrc.yml`, `AGENTS.md` |
 | 11| Tor Metrics CSV download         | `userstats-relay-country.csv` (HTTPS, trusted host, content untrusted): dates, country codes, numbers | Oversized or endless response, malformed or poisoned rows, redirect to another host | `service/CountryUsageService.kt`, `util/UserStatsCsvParser.kt`, `config/value/UsageStatisticsConfig.kt` |
 | 12| TorMap Lite `/lite/**`           | Query parameters (day, position, zoom, filters, layers, clicked map or timeline pixel, search text), relay/family/AS IDs, direct; relay-derived strings in HTML (indirect) | CPU exhaustion by rendering many distinct map images, XSS in server-rendered HTML, open redirects | `adapter/controller/LiteController.kt`, `lite/` |
+| 13| Relay events download        | `data/events.json` from the default branch (GitHub raw, changed by reviewed pull requests) and the Tor Metrics timeline Atom feed (HTTPS, trusted host, content untrusted): titles, dates, countries, links | XXE or entity expansion, oversized response, `javascript:` or other unsafe links shown to visitors, a broken list hiding all events | `service/RelayEventService.kt`, `util/RelayEventsParser.kt`, `util/TorMetricsNewsParser.kt`, `config/value/RelayEventsConfig.kt` |
 
 ## Assumptions
 
@@ -152,6 +154,12 @@ Relay data is public by design, so confidentiality of relay data is not an asset
 - Tor Metrics import: one fixed configured URL (http(s) only, no redirects), connect and request timeouts, at most
   128 MB read per response, every line validated (strict date, `[a-z]{2}` country, bounded numbers, no future dates),
   bound parameters only. The API serves the stored rows for a validated `LocalDate`, cached per day with a bounded cache.
+- Relay events: two fixed configured URLs (http(s) only, no redirects), connect and request timeouts, at most 1 MB
+  read for the curated list and 16 MB for the feed. The curated list is rejected as a whole on any unknown field or
+  invalid value (strict dates, ISO 3166 codes, titles without control characters, https links without credentials),
+  the same check the backend tests run on the file in the repository. The Atom parser refuses DTDs and external
+  entities, skips invalid entries and keeps only https links. A failed or invalid download keeps the last good copy;
+  the image contains the curated list as fallback. The frontend renders titles and links as text and `href`s only.
 - Reverse DNS: at most 10 PTR names verified per IP, forward results filtered to public addresses, results cached for
   6 hours with `sync = true`. PTR and forward (A/AAAA) lookups use dnsjava with a 1 s query timeout and run on at most
   8 dedicated threads with a 2 s deadline per IP. Names not verified by then are returned as unverified. When all

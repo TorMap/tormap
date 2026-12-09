@@ -20,6 +20,7 @@ import org.tormap.adapter.dto.v1.CountryStatisticsV1Dto
 import org.tormap.adapter.dto.v1.DailyTrafficV1Dto
 import org.tormap.adapter.dto.v1.FamilyV1Dto
 import org.tormap.adapter.dto.v1.RelayDetailsV1Dto
+import org.tormap.adapter.dto.v1.RelayEventV1Dto
 import org.tormap.adapter.dto.v1.RelayIdentifiersV1Dto
 import org.tormap.adapter.dto.v1.RelayMonthV1Dto
 import org.tormap.adapter.dto.v1.RelaySearchV1Dto
@@ -32,6 +33,7 @@ import org.tormap.database.repository.RelayTrafficRepository
 import org.tormap.service.ApiV1RelaysOfDayService
 import org.tormap.service.CountryStatisticsService
 import org.tormap.service.RelayDetailsQueryService
+import org.tormap.service.RelayEventService
 import org.tormap.service.search.RelaySearchQuery
 import org.tormap.service.search.RelaySearchService
 import org.tormap.util.PathSelection
@@ -60,6 +62,7 @@ class ApiV1Controller(
     private val relayDetailsQueryService: RelayDetailsQueryService,
     private val apiV1RelaysOfDayService: ApiV1RelaysOfDayService,
     private val countryStatisticsService: CountryStatisticsService,
+    private val relayEventService: RelayEventService,
     private val consensusBandwidthWeightsRepository: ConsensusBandwidthWeightsRepository,
     private val relayTrafficRepository: RelayTrafficRepository,
     private val relaySearchService: RelaySearchService,
@@ -248,6 +251,13 @@ class ApiV1Controller(
     @GetMapping("country-statistics/{day}")
     fun getCountryStatistics(@PathVariable day: String): List<CountryStatisticsV1Dto> =
         countryStatisticsService.forYear(parseDay(day).year)
+
+    @Operation(
+        summary = "Returns events that may explain unusual days in the number of relays, oldest first. Sources: " +
+            "the curated list in the TorMap repository and the Tor Metrics timeline (CC BY 3.0 US).",
+    )
+    @GetMapping("events")
+    fun getEvents(): List<RelayEventV1Dto> = relayEventService.getEvents()
 
     // Path and query values are untrusted: malformed values are client errors, and padded years like +0002024 are
     // rejected because they would parse to the same date but create more cache keys
