@@ -3,6 +3,7 @@ import {FunctionComponent} from "react";
 
 import {AppSettings} from "../accordion/AppSettings";
 import {MapStats} from "../accordion/MapStats";
+import {DayComparisonPanel} from "../comparison/DayComparisonPanel";
 import {DateSlider} from "../date/DateSlider";
 import {RelayCountTimeline} from "../date/RelayCountTimeline";
 import {ResponsiveDatePicker} from "../date/ResponsiveDatePicker";
@@ -37,6 +38,7 @@ export const OverlayLarge: FunctionComponent = () => {
                 scrollbarGutter: "stable",
             }}>
                 <AppSettings elevation={24}/>
+                <DayComparisonPanel elevation={24}/>
             </Box>
             <Box sx={{
                 position: "fixed",

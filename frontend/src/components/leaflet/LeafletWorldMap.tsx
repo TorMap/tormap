@@ -11,6 +11,7 @@ import {readPermalink, writePermalink} from "../../util/permalink";
 import {toRelayLocation} from "../../util/api-v1";
 import {dayRelaysAtom} from "../dialogs/relay/relay-details-atoms";
 import {backend} from "../../util/util";
+import {DayComparisonLayer} from "../comparison/DayComparisonLayer";
 import {CachedDataChip} from "./CachedDataChip";
 import {CountryUsageLayer} from "./CountryUsageLayer";
 import {LeafletLayers} from "./LeafletLayers";
@@ -138,6 +139,7 @@ export const LeafletWorldMap: FunctionComponent<Props> = ({setIsLoading}) => {
                         relays={relays}
                         reloadSelectedDay={useCallback(() => setRefreshDayCount(prev => prev + 1), [])}
                     />
+                    <DayComparisonLayer/>
                     {/* Offline, the tiles would only show what the browser still has cached, a patchwork */}
                     {offline
                         ? <OfflineBasemap/>

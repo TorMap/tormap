@@ -6,6 +6,7 @@ import {FunctionComponent, useState} from "react";
 import {SlideUpTransition} from "../../types/ui";
 import {AppSettings} from "../accordion/AppSettings";
 import {MapStats} from "../accordion/MapStats";
+import {DayComparisonPanel} from "../comparison/DayComparisonPanel";
 import {ResponsiveDatePicker} from "../date/ResponsiveDatePicker";
 import {relaySearchOnMapAtom} from "../dialogs/relay/relay-details-atoms";
 
@@ -59,6 +60,7 @@ export const OverlaySmall: FunctionComponent = () => {
                 <ResponsiveDatePicker largeScreen={false} />
                 <Box sx={{padding: 1}}>
                     <AppSettings elevation={0}/>
+                    <DayComparisonPanel elevation={0}/>
                     <Box sx={{height: "10px"}}/>
                     <MapStats elevation={0} defaultExpanded={false}/>
                 </Box>
