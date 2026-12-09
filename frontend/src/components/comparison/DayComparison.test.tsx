@@ -19,6 +19,7 @@ describe("Day comparison", () => {
         mockBackend.onGet("/v1/statistics/daily-counts", [])
         mockBackend.onGet("/v1/autonomous-systems/2024-01", [])
         mockBackend.onGet("/v1/days", days)
+        mockBackend.onGet(/^\/v1\/days\/[\d-]+\/traffic$/, [])
         const kept = makeApiRelays(1, {fingerprint: fingerprintOf(9001), lat: 10, long: 10})
         const moved = {...kept[0], fingerprint: fingerprintOf(9002)}
         mockBackend.onGet("/v1/days/2024-01-01/relays", [

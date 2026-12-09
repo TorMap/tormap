@@ -54,7 +54,9 @@ describe("LeafletWorldMap", () => {
         const screen = await renderWithProviders(<Harness availableDays={days} setIsLoading={setIsLoading}/>)
 
         await expect.element(screen.getByText("shown=3")).toBeVisible()
-        expect(mockBackend.requested).toEqual(["GET /v1/days/2024-01-02/relays", "GET /v1/days/2024-01-02/traffic"])
+        // The traffic is requested once the day stayed selected for a moment
+        await vi.waitFor(() => expect(mockBackend.requested)
+            .toEqual(["GET /v1/days/2024-01-02/relays", "GET /v1/days/2024-01-02/traffic"]))
         expect(setIsLoading.mock.calls.map(([loading]) => loading)).toEqual([true, false])
     })
 
@@ -119,13 +121,13 @@ describe("LeafletWorldMap", () => {
         mockBackend.onGet("/v1/days/2024-01-02/relays", () => latest.promise)
         mockBackend.onGet("/v1/days/2024-01-01/relays", () => first.promise)
         const screen = await renderWithProviders(<Harness availableDays={days} setIsLoading={vi.fn()}/>)
-        // Each day requests its relays and its traffic
-        await vi.waitFor(() => expect(mockBackend.requested).toHaveLength(2))
+        // The traffic is only requested after the relays of a day were shown
+        await vi.waitFor(() => expect(mockBackend.requested).toHaveLength(1))
 
         // The user picks another day while the first request is still running
         vi.setSystemTime(new Date("2024-02-01T00:00:01Z"))
         await screen.getByRole("button", {name: "pick first day"}).click()
-        await vi.waitFor(() => expect(mockBackend.requested).toHaveLength(4))
+        await vi.waitFor(() => expect(mockBackend.requested).toHaveLength(2))
 
         first.resolve(makeApiRelays(1))
         await expect.element(screen.getByText("shown=1")).toBeVisible()
