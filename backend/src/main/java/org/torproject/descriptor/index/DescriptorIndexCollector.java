@@ -118,7 +118,9 @@ public class DescriptorIndexCollector implements DescriptorCollector {
     logger.info("Finished descriptor collection.");
   }
 
-  boolean fetchRemoteFiles(String baseUrl, SortedMap<String, FileNode> remotes,
+  /* Local TorMap patch: public, so single archives can be fetched, processed
+   * and deleted one by one (see RelayTrafficImportService). */
+  public boolean fetchRemoteFiles(String baseUrl, SortedMap<String, FileNode> remotes,
       long minLastModified, File localDir, SortedMap<String, Long> locals) {
     for (Map.Entry<String, FileNode> entry : remotes.entrySet()) {
       String filepathname = entry.getKey();

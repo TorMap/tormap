@@ -16,8 +16,7 @@ import org.tormap.adapter.dto.AutonomousSystemDto
 import org.tormap.config.CacheConfig
 import org.tormap.database.repository.RelayDetailsRepositoryImpl
 import org.tormap.service.RelayDetailsQueryService
-import java.time.YearMonth
-import java.time.format.DateTimeParseException
+import org.tormap.util.CanonicalDates
 
 @RestController
 @RequestMapping("relay/details/")
@@ -60,17 +59,9 @@ class RelayDetailsController(
     @GetMapping("autonomous-systems/{month}")
     fun getAutonomousSystems(@PathVariable month: String): List<AutonomousSystemDto> {
         // The path variable is untrusted: a malformed month is a client error, not a server error
-        val yearMonth = try {
-            YearMonth.parse(month)
-        } catch (_: DateTimeParseException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The month must be like 2024-05.")
-        }
-        // The month is the cache key. Padded years like +002024-05 parse to the same month, but would fill the cache with copies.
-        if (yearMonth.toString() !=
-            month
-        ) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The month must be like 2024-05.")
-        }
+        // The month is the cache key, so only its canonical form is accepted
+        val yearMonth = CanonicalDates.parseMonth(month)
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The month must be like 2024-05.")
         return relayDetailsRepositoryImpl.findAutonomousSystemsByMonth(yearMonth.toString())
     }
 }

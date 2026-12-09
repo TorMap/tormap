@@ -33,4 +33,20 @@ data class DescriptorConfig(
      * The sub path to download recent relay server descriptors from
      */
     val recentRelayServers: String,
+
+    /**
+     * The sub path to download historic (starting 2007-08) relay extra-info descriptors from. Each monthly archive is
+     * deleted once its traffic is stored, the archives of all years together are about 50 GB.
+     */
+    val archiveRelayExtraInfos: String = "/archive/relay-descriptors/extra-infos/",
+
+    /**
+     * The sub path to download recent relay extra-info descriptors from
+     */
+    val recentRelayExtraInfos: String = "/recent/relay-descriptors/extra-infos/",
+
+    /**
+     * The first month (like 2020-01) of extra-info archives to import traffic from. Empty imports all months.
+     */
+    val archiveRelayExtraInfosFromMonth: String = "",
 )

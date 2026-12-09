@@ -22,7 +22,7 @@ buildscript {
 }
 
 group = "org.tormap"
-version = "4.4.0"
+version = "4.5.0"
 java.sourceCompatibility = JavaVersion.VERSION_25
 
 plugins {
@@ -167,16 +167,25 @@ tasks.withType<KotlinCompile> {
     }
 }
 
-// The IP lookup databases (DB-IP Lite, CC BY 4.0) are not stored in this repository. They are published monthly as
-// immutable releases of https://github.com/TorMap/ip-lookup-data and downloaded when the resources are built.
-// The release is pinned by ipLookupDataVersion in gradle.properties (updated by Renovate) and checked against its
-// SHA256SUMS. Override the source with -PipLookupDataUrl=<base URL> (e.g. a file: URL to build offline).
-abstract class DownloadIpLookupDatabases : DefaultTask() {
+// Data that is too large or changes too often for this repository is published as immutable releases of
+// https://github.com/TorMap/ip-lookup-data and downloaded when the resources are built. Each release is pinned in
+// gradle.properties (updated by Renovate) and checked against its SHA256SUMS:
+// - ipLookupDataVersion: the IP lookup databases (DB-IP Lite, CC BY 4.0), monthly
+// - worldBankDataVersion: population and internet users per country (World Bank, CC BY 4.0)
+// Override the source with -PipLookupDataUrl=<base URL> (e.g. a file: URL to build offline).
+abstract class DownloadReleaseAssets : DefaultTask() {
     @get:Input
     abstract val releaseVersion: Property<String>
 
     @get:Input
+    abstract val versionPattern: Property<String>
+
+    @get:Input
     abstract val baseUrl: Property<String>
+
+    /** Release asset name to the path below [outputDirectory]. Assets ending with .gz are decompressed. */
+    @get:Input
+    abstract val assets: MapProperty<String, String>
 
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
@@ -184,7 +193,7 @@ abstract class DownloadIpLookupDatabases : DefaultTask() {
     @TaskAction
     fun download() {
         val version = releaseVersion.get()
-        require(Regex("""\d{4}-\d{2}""").matches(version)) { "Invalid ipLookupDataVersion '$version'" }
+        require(Regex(versionPattern.get()).matches(version)) { "Invalid release version '$version'" }
         val releaseUrl = "${baseUrl.get().trimEnd('/')}/$version"
         val checksums =
             fetch("$releaseUrl/SHA256SUMS")
@@ -194,11 +203,7 @@ abstract class DownloadIpLookupDatabases : DefaultTask() {
                 .associate { line -> line.trim().split(Regex("""\s+\*?""")).let { it[1] to it[0].lowercase() } }
         val outputDir = outputDirectory.get().asFile
         outputDir.deleteRecursively()
-        val targetDir = outputDir.resolve("ip-lookup").apply { mkdirs() }
-        mapOf(
-            "dbip-city-lite.mmdb.gz" to "location.mmdb",
-            "dbip-asn-lite.mmdb.gz" to "autonomous-system.mmdb",
-        ).forEach { (asset, target) ->
+        assets.get().forEach { (asset, target) ->
             val bytes = fetch("$releaseUrl/$asset")
             val expected = checksums[asset] ?: throw GradleException("$asset is missing in $releaseUrl/SHA256SUMS")
             val actual =
@@ -207,8 +212,13 @@ abstract class DownloadIpLookupDatabases : DefaultTask() {
                     .digest(bytes)
                     .joinToString("") { "%02x".format(it) }
             if (actual != expected) throw GradleException("SHA-256 mismatch for $releaseUrl/$asset")
-            GZIPInputStream(bytes.inputStream()).use { input ->
-                targetDir.resolve(target).outputStream().use { input.copyTo(it) }
+            val targetFile = outputDir.resolve(target).apply { parentFile.mkdirs() }
+            if (asset.endsWith(".gz")) {
+                GZIPInputStream(bytes.inputStream()).use { input ->
+                    targetFile.outputStream().use { input.copyTo(it) }
+                }
+            } else {
+                targetFile.writeBytes(bytes)
             }
         }
     }
@@ -220,26 +230,45 @@ abstract class DownloadIpLookupDatabases : DefaultTask() {
         connection.readTimeout = 120_000
         connection.getInputStream().use { it.readBytes() }
     } catch (exception: IOException) {
-        throw GradleException("Could not download $url (IP lookup databases need network access once): $exception")
+        throw GradleException("Could not download $url (release data needs network access once): $exception")
     }
 }
-val ipLookupResources = layout.buildDirectory.dir("generated/ip-lookup-resources")
+val releaseDataUrl =
+    providers
+        .gradleProperty("ipLookupDataUrl")
+        .orElse("https://github.com/TorMap/ip-lookup-data/releases/download")
 val downloadIpLookupDatabases =
-    tasks.register<DownloadIpLookupDatabases>("downloadIpLookupDatabases") {
+    tasks.register<DownloadReleaseAssets>("downloadIpLookupDatabases") {
         releaseVersion = providers.gradleProperty("ipLookupDataVersion")
-        baseUrl =
-            providers
-                .gradleProperty("ipLookupDataUrl")
-                .orElse("https://github.com/TorMap/ip-lookup-data/releases/download")
-        outputDirectory = ipLookupResources
+        versionPattern = """\d{4}-\d{2}"""
+        baseUrl = releaseDataUrl
+        assets =
+            mapOf(
+                "dbip-city-lite.mmdb.gz" to "ip-lookup/location.mmdb",
+                "dbip-asn-lite.mmdb.gz" to "ip-lookup/autonomous-system.mmdb",
+            )
+        outputDirectory = layout.buildDirectory.dir("generated/ip-lookup-resources")
+    }
+val downloadWorldBankIndicators =
+    tasks.register<DownloadReleaseAssets>("downloadWorldBankIndicators") {
+        releaseVersion = providers.gradleProperty("worldBankDataVersion")
+        versionPattern = """world-bank-\d{4}-\d{2}-\d{2}"""
+        baseUrl = releaseDataUrl
+        assets = mapOf("world-bank-indicators.csv" to "world-bank/indicators.csv")
+        outputDirectory = layout.buildDirectory.dir("generated/world-bank-resources")
     }
 sourceSets.main {
     resources.srcDir(downloadIpLookupDatabases)
+    resources.srcDir(downloadWorldBankIndicators)
 }
 tasks.processResources {
     // The Lite map draws the same country borders and colors as the frontend, so the files are shared instead of copied
     from(files("../frontend/src/resources/world.geo.json", "../frontend/src/resources/country-meta.json")) {
         into("lite")
+    }
+    // The curated relay events, used until the backend has loaded the list from the repository (see data/README.md)
+    from(file("../data/events.json")) {
+        into("events")
     }
     // Earlier builds extracted the databases into src/main/resources, which would now collide with the generated ones
     val legacyIpLookupDir = file("src/main/resources/ip-lookup")

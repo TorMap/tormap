@@ -1,0 +1,115 @@
+<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Tor Project</title>
+  <id>https://metrics.torproject.org/news.atom</id>
+  <entry>
+    <title>Removal of about 1,000 "ATOR" relays.</title>
+    <updated>2023-11-16T12:00:00Z</updated>
+    <id>https://metrics.torproject.org/news.atom#2023-11-16Removal12</id>
+    <content type="xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml">
+        <dl>
+          <dt>Dates</dt>
+          <dd>
+              2023-11-16
+          </dd>
+          <dt>Protocols</dt>
+          <dd>
+              relay
+          </dd>
+        </dl>
+        <ul>
+          <li><a href="https://blog.torproject.org/tor-network-ator-relays/">blog</a></li>
+          <li><a href="javascript:alert(1)">bad</a></li>
+          <li><a href="http://example.com/plain">plain http</a></li>
+        </ul>
+      </div>
+    </content>
+  </entry>
+  <entry>
+    <title>Short-lived, simultaneous spike in direct users in Egypt and Turkey</title>
+    <id>https://metrics.torproject.org/news.atom#2017-08-27Short-lived3</id>
+    <content type="xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml">
+        <dl>
+          <dt>Dates</dt>
+          <dd>
+                  2017-08-27 to
+                  2017-08-29
+          </dd>
+          <dt>Places</dt>
+          <dd>
+                  Egypt
+
+                  Turkey
+
+                  Korea, Republic of
+
+                  Unknown Country
+          </dd>
+          <dt>Protocols</dt>
+          <dd>
+                  OR
+
+                  relay
+          </dd>
+        </dl>
+      </div>
+    </content>
+  </entry>
+  <entry>
+    <title>Increase of relay users in Finland.</title>
+    <id>https://metrics.torproject.org/news.atom#2021-12-22Increase1</id>
+    <content type="xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml">
+        <dl>
+          <dt>Dates</dt>
+          <dd>2021-12-22 to
+                  present</dd>
+          <dt>Places</dt>
+          <dd>Finland</dd>
+          <dt>Protocols</dt>
+          <dd>relay</dd>
+        </dl>
+      </div>
+    </content>
+  </entry>
+  <entry>
+    <title>Update snowflake-01 bridge to tor 0.4.9.5</title>
+    <id>https://metrics.torproject.org/news.atom#2026-03-09Update41</id>
+    <content type="xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml">
+        <dl>
+          <dt>Dates</dt>
+          <dd>2026-03-09 to 2026-03-09</dd>
+          <dt>Protocols</dt>
+          <dd>snowflake</dd>
+        </dl>
+      </div>
+    </content>
+  </entry>
+  <entry>
+    <title>An entry with broken dates</title>
+    <id>https://metrics.torproject.org/news.atom#broken</id>
+    <content type="xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml">
+        <dl>
+          <dt>Dates</dt>
+          <dd>2026-03-09 to 2026-03-01</dd>
+        </dl>
+      </div>
+    </content>
+  </entry>
+  <entry>
+    <title>An entry from another site</title>
+    <id>https://example.com/news.atom#1</id>
+    <content type="xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml">
+        <dl>
+          <dt>Dates</dt>
+          <dd>2026-03-09</dd>
+        </dl>
+      </div>
+    </content>
+  </entry>
+</feed>

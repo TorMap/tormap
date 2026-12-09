@@ -6,7 +6,9 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
+import org.tormap.database.repository.ConsensusBandwidthWeightsRepository
 import org.tormap.database.repository.RelayDetailsRepositoryImpl
 import org.tormap.database.repository.RelayLocationRepositoryImpl
 import org.torproject.descriptor.Descriptor
@@ -28,8 +30,11 @@ class DescriptorProcessingServiceTest(
     private val descriptorProcessingService: DescriptorProcessingService,
     private val relayLocationRepository: RelayLocationRepositoryImpl,
     private val relayDetailsRepository: RelayDetailsRepositoryImpl,
+    private val consensusBandwidthWeightsRepository: ConsensusBandwidthWeightsRepository,
+    private val jdbcTemplate: JdbcTemplate,
 ) : StringSpec({
     beforeEach {
+        jdbcTemplate.update("DELETE FROM consensus_bandwidth_weights")
         relayLocationRepository.deleteAll()
         relayDetailsRepository.deleteAll()
     }
@@ -73,6 +78,7 @@ class DescriptorProcessingServiceTest(
         byLetter['A']!!.guardWeight shouldBe 2000
         byLetter['B']!!.guardWeight shouldBe 1000
         byLetter['C']!!.guardWeight shouldBe 0
+        consensusBandwidthWeightsRepository.findByDay(day) shouldBe weights
     }
 
     "relay locations stored without weights get them when the consensus is processed again" {

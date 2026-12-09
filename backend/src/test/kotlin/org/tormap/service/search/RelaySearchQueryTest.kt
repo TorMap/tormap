@@ -67,6 +67,7 @@ class RelaySearchQueryTest :
                 toMonth shouldBe "2024-01"
             }
             invalid { RelaySearchQuery.parse(nickname = "relay", from = "2024-1") } shouldContain "'from'"
+            invalid { RelaySearchQuery.parse(nickname = "relay", to = "-5000-01") } shouldContain "'to'"
             invalid { RelaySearchQuery.parse(nickname = "relay", to = "+2024-01") } shouldContain "'to'"
             invalid { RelaySearchQuery.parse(nickname = "relay", from = "2024-02", to = "2024-01") } shouldContain
                 "after"
@@ -82,6 +83,9 @@ class RelaySearchQueryTest :
             invalid { RelaySearchQuery.parse(nickname = "relay", limit = 101) } shouldContain "'limit'"
             invalid { RelaySearchQuery.parse(nickname = "relay", offset = -1) } shouldContain "'offset'"
             invalid { RelaySearchQuery.parse(nickname = "relay", limit = 50, offset = 951) } shouldContain "'offset'"
+            // offset + limit would overflow to a negative number
+            val hugeOffset = Int.MAX_VALUE - 1
+            invalid { RelaySearchQuery.parse(nickname = "relay", offset = hugeOffset) } shouldContain "'offset'"
         }
 
         "computes the upper bound of a fingerprint prefix" {

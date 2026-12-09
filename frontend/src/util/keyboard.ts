@@ -38,3 +38,19 @@ export const isNothingFocused = (): boolean => {
 export const isEditable = (target: EventTarget | null): boolean =>
     target instanceof HTMLElement &&
     (target.isContentEditable || target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")
+
+const spaceActivatedRoles = ["button", "checkbox", "switch", "radio", "menuitem", "option", "tab", "link"]
+
+/**
+ * Whether the space key already does something on the element, like pressing a button, or the element is in a dialog,
+ * so it must not trigger a shortcut there
+ */
+export const isSpaceTaken = (target: EventTarget | null): boolean => {
+    if (!(target instanceof HTMLElement)) return false
+    // The space key does nothing on the date slider
+    if (target instanceof HTMLInputElement && target.type === "range") return false
+    if (isEditable(target) || target.tagName === "BUTTON" || target.tagName === "SUMMARY") return true
+    const role = target.getAttribute("role")
+    if (role !== null && spaceActivatedRoles.includes(role)) return true
+    return target.closest("[role=dialog]") !== null
+}

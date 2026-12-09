@@ -52,6 +52,49 @@
         "tags" : [ "API v1" ]
       }
     },
+    "/v1/country-statistics/{day}" : {
+      "get" : {
+        "operationId" : "getCountryStatistics",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "day",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CountryStatisticsV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the population and the share of internet users per country for the year of a day, or the latest earlier year with a value. Source: World Bank (CC BY 4.0).",
+        "tags" : [ "API v1" ]
+      }
+    },
     "/v1/country-usage/{day}" : {
       "get" : {
         "operationId" : "getCountryUsage",
@@ -131,6 +174,46 @@
         "tags" : [ "API v1" ]
       }
     },
+    "/v1/days/{day}/bandwidth-weights" : {
+      "get" : {
+        "operationId" : "getBandwidthWeights",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "day",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BandwidthWeightsV1Dto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the bandwidth-weights of the first consensus of a day, which clients use with the consensus weights to pick guard, middle and exit relays. 404 if the consensuses of the day had none.",
+        "tags" : [ "API v1" ]
+      }
+    },
     "/v1/days/{day}/relays" : {
       "get" : {
         "operationId" : "getRelaysOfDay",
@@ -170,7 +253,85 @@
             "description" : "Bad Request"
           }
         },
-        "summary" : "Returns all relays of a day with fingerprint, nickname, country, location, flags, consensus weight, autonomous system and family.",
+        "summary" : "Returns all relays of a day with fingerprint, nickname, country, location, flags, consensus weight, autonomous system, family and observed bandwidth.",
+        "tags" : [ "API v1" ]
+      }
+    },
+    "/v1/days/{day}/traffic" : {
+      "get" : {
+        "operationId" : "getTrafficOfDay",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "day",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RelayTrafficV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the bytes each relay read and wrote on a day (UTC), as reported in their extra-info descriptors, ordered by fingerprint. Empty if TorMap has no traffic for the day.",
+        "tags" : [ "API v1" ]
+      }
+    },
+    "/v1/events" : {
+      "get" : {
+        "operationId" : "getEvents",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RelayEventV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns events that may explain unusual days in the number of relays, oldest first. Sources: the curated list in the TorMap repository and the Tor Metrics timeline (CC BY 3.0 US).",
         "tags" : [ "API v1" ]
       }
     },
@@ -351,6 +512,56 @@
         "tags" : [ "API v1" ]
       }
     },
+    "/v1/relays/{fingerprint}/traffic" : {
+      "get" : {
+        "operationId" : "getRelayTraffic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "fingerprint",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "month",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DailyTrafficV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the bytes a relay read and wrote per day (UTC) in a month (like 2024-05, default: the latest month with data), as reported in its extra-info descriptors, oldest first.",
+        "tags" : [ "API v1" ]
+      }
+    },
     "/v1/search/relays" : {
       "get" : {
         "operationId" : "searchRelays",
@@ -491,6 +702,46 @@
         "summary" : "Returns the number of relays (total, exit, guard, other) per day, optionally limited to a range of days.",
         "tags" : [ "API v1" ]
       }
+    },
+    "/v1/timeline/{month}" : {
+      "get" : {
+        "operationId" : "getTimelineMonth",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "month",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimelineMonthV1Dto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns where relays were on each day of a month (like 2024-05), as compact parallel arrays of location, type and the days each relay was online.",
+        "tags" : [ "API v1" ]
+      }
     }
   },
   "components" : {
@@ -507,6 +758,52 @@
           }
         },
         "required" : [ "number" ]
+      },
+      "BandwidthWeightsV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "scale" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "weights" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "day", "scale", "weights" ]
+      },
+      "CountryStatisticsV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "country" : {
+            "type" : "string"
+          },
+          "internetUsersPercent" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "internetUsersYear" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "population" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "populationYear" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "country" ]
       },
       "CountryUsageDto" : {
         "type" : "object",
@@ -558,6 +855,24 @@
           }
         },
         "required" : [ "day", "exit", "guard", "other", "total" ]
+      },
+      "DailyTrafficV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "readBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "day", "readBytes", "writtenBytes" ]
       },
       "FamilyV1Dto" : {
         "type" : "object",
@@ -687,6 +1002,59 @@
         },
         "required" : [ "address", "allowSingleHopExits", "bandwidthBurst", "bandwidthObserved", "bandwidthRate", "cachesExtraInfo", "confirmedFamilyMembers", "day", "familyKeys", "fingerprint", "hibernating", "hiddenServiceDir", "month", "nickname", "tunnelledDirServer", "unverifiedHostNames", "verifiedHostNames" ]
       },
+      "RelayEventSourceV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "license" : {
+            "type" : [ "string", "null" ]
+          },
+          "licenseUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "url" ]
+      },
+      "RelayEventV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "countries" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/RelayEventSourceV1Dto"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          }
+        },
+        "required" : [ "countries", "from", "id", "links", "source", "title" ]
+      },
       "RelayIdentifiersV1Dto" : {
         "type" : "object",
         "properties" : {
@@ -800,10 +1168,31 @@
         },
         "required" : [ "hasMore", "limit", "offset", "relays" ]
       },
+      "RelayTrafficV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "fingerprint" : {
+            "type" : "string"
+          },
+          "readBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "fingerprint", "readBytes", "writtenBytes" ]
+      },
       "RelayV1Dto" : {
         "type" : "object",
         "properties" : {
           "autonomousSystemNumber" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "bandwidthObserved" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
@@ -838,6 +1227,49 @@
           }
         },
         "required" : [ "country", "fingerprint", "flags", "lat", "long" ]
+      },
+      "TimelineMonthV1Dto" : {
+        "type" : "object",
+        "description" : "The relays of a month as parallel arrays, one entry per relay, location and type.",
+        "properties" : {
+          "days" : {
+            "type" : "array",
+            "description" : "Days of the month each entry was in a consensus, as bits: bit 0 (value 1) is the 1st day, bit 30 the 31st.",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "latitudes" : {
+            "type" : "array",
+            "description" : "Latitude of each entry, rounded to 2 decimals.",
+            "items" : {
+              "type" : "number",
+              "format" : "double"
+            }
+          },
+          "longitudes" : {
+            "type" : "array",
+            "description" : "Longitude of each entry, rounded to 2 decimals.",
+            "items" : {
+              "type" : "number",
+              "format" : "double"
+            }
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "The month, like 2024-05."
+          },
+          "types" : {
+            "type" : "array",
+            "description" : "Type of each entry: 0 other, 1 guard, 2 exit.",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "days", "latitudes", "longitudes", "month", "types" ]
       }
     }
   }

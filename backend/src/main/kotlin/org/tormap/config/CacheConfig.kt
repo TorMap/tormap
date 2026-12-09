@@ -23,6 +23,8 @@ class CacheConfig {
         const val LITE_MAP_IMAGES = "LITE_MAP_IMAGES"
         const val AUTONOMOUS_SYSTEMS_PER_MONTH = "AUTONOMOUS_SYSTEMS_PER_MONTH"
         const val API_V1_FAMILIES_PER_MONTH = "API_V1_FAMILIES_PER_MONTH"
+        const val API_V1_TRAFFIC_PER_DAY = "API_V1_TRAFFIC_PER_DAY"
+        const val API_V1_TIMELINE_PER_MONTH = "API_V1_TIMELINE_PER_MONTH"
     }
 
     @Bean
@@ -82,6 +84,26 @@ class CacheConfig {
                 // 1 entry ~= 300 KB for ~500 families with ~3,000 members -> 12 entries ~= 4 MB of memory
                 .maximumSize(12)
                 // Families are computed in the background after new descriptors arrived
+                .expireAfterWrite(Duration.ofHours(1))
+                .recordStats()
+                .build(),
+        )
+        registerCustomCache(
+            API_V1_TRAFFIC_PER_DAY,
+            Caffeine.newBuilder()
+                // 1 entry ~= 1.5 MB for ~10,000 relays -> 40 entries ~= 60 MB of memory
+                .maximumSize(40)
+                // Recent days get more traffic with each hourly import of extra-info descriptors
+                .expireAfterWrite(Duration.ofHours(1))
+                .recordStats()
+                .build(),
+        )
+        registerCustomCache(
+            API_V1_TIMELINE_PER_MONTH,
+            Caffeine.newBuilder()
+                // 1 entry ~= 400 KB for ~15,000 relays, locations and types -> 48 entries ~= 20 MB of memory
+                .maximumSize(48)
+                // The latest month grows with every import
                 .expireAfterWrite(Duration.ofHours(1))
                 .recordStats()
                 .build(),

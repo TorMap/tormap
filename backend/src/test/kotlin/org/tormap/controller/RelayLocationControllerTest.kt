@@ -28,7 +28,15 @@ class RelayLocationControllerTest(private val mockMvc: MockMvc, private val cach
             cache.get("2001-01-01") shouldBe null
         }
 
-        listOf("abc", "2024-13-01", "2024-02-30", "2024-5-1", "20240501", "+0002024-05-01").forEach { day ->
+        listOf(
+            "abc",
+            "2024-13-01",
+            "2024-02-30",
+            "2024-5-1",
+            "20240501",
+            "+0002024-05-01",
+            "-5000-01-01",
+        ).forEach { day ->
             "a malformed day '$day' is a bad request instead of a server error" {
                 mockMvc.perform(get("/relay/location/day/$day"))
                     .andExpect(status().isBadRequest)

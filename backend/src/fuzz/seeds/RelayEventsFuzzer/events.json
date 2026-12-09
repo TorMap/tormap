@@ -1,0 +1,29 @@
+{
+  "events": [
+    {
+      "id": "2009-09-china-blocks-public-relays",
+      "title": "China blocks the public relays and directory authorities",
+      "from": "2009-09-24",
+      "to": "2009-09-25",
+      "countries": ["CN"],
+      "links": ["https://blog.torproject.org/tor-partially-blocked-china/"]
+    },
+    {
+      "id": "2014-07-relay-early-attack-relays-removed",
+      "title": "About 115 relays that attacked onion services are removed",
+      "from": "2014-07-04",
+      "to": "2014-07-04",
+      "countries": [],
+      "links": ["https://blog.torproject.org/tor-security-advisory-relay-early-traffic-confirmation-attack/"]
+    },
+    {
+      "id": "2014-12-lizardnsa-relays",
+      "title": "Thousands of LizardNSA relays join the network and are ignored by the directory authorities",
+      "from": "2014-12-26",
+      "to": "2014-12-28",
+      "countries": [],
+      "links": ["https://lists.torproject.org/pipermail/tor-talk/2014-December/036192.html"]
+    }
+  ],
+  "hiddenTorMetricsEntries": []
+}

@@ -7,6 +7,7 @@ Rules for AI coding agents (and a quick reference for humans) working in this re
 - `frontend/`: React, TypeScript, Vite, Yarn 4 with exact version pins.
 - `cli/`: the `tormap` command line client, a separate Kotlin Gradle build (Clikt, kotlinx.serialization, JDK HTTP only), built against the API v1. Keep it free of further runtime dependencies where the JDK suffices.
 - The project version is duplicated in `backend/build.gradle.kts`, `frontend/package.json` and `cli/build.gradle.kts`. Only the Release workflow changes it.
+- `data/events.json`: curated events shown on the date slider, loaded by the backend from the default branch once a day (see `data/README.md`). The backend tests validate it.
 - `api/openapi-v1.json`: the contract of the public API v1 (`/v1/**`, `ApiV1Controller`), for the CLI and other clients. Within v1 only add endpoints or fields; renaming or removing needs `/v2/` and the `breaking` label. After an intended change, regenerate it with `UPDATE_OPENAPI_SPEC=true ./gradlew test --tests 'org.tormap.api.ApiV1OpenApiSpecTest'`.
 
 ## Build and test

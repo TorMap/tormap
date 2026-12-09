@@ -27,6 +27,16 @@ interface DateInterface {
      * @param arr
      */
     setAvailableDays: (arr: string[]) => void
+
+    /**
+     * The second day of a comparison with the selected day, undefined while no days are compared
+     */
+    compareDate: string | undefined
+
+    /**
+     * Starts comparing the selected day with the given day, or stops comparing with undefined
+     */
+    setCompareDate: (newDate: string | undefined) => void
 }
 
 // The first day with a consensus in the archive of the Tor Project
@@ -65,19 +75,24 @@ export const DateProvider: FunctionComponent<DateProviderProps> = ({children}) =
     // Component state
     const [availableDays, setAvailableDaysState] = useState<string[]>([])
     const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined)
+    const [compareDate, setCompareDate] = useState<string | undefined>(undefined)
     const {enqueueSnackbar} = useSnackbar();
+    // A day compared with itself shows no changes, so it counts as no comparison. The compare day is kept, so the
+    // comparison comes back once playback or the slider moves on from it.
+    const effectiveCompareDate = compareDate !== selectedDate ? compareDate : undefined
 
     // Keeps the day in the URL, so the current view can be shared
     useEffect(() => {
-        if (selectedDate) writePermalink({day: selectedDate})
-    }, [selectedDate])
+        if (selectedDate) writePermalink({day: selectedDate, compare: effectiveCompareDate})
+    }, [selectedDate, effectiveCompareDate])
 
     // Selects the day from the URL if available, otherwise the latest day, whenever new days are available
     const setAvailableDays = useCallback((days: string[]) => {
         setAvailableDaysState(days)
         if (days.length > 0) {
-            const permalinkDay = readPermalink().day
-            setSelectedDate(permalinkDay && days.includes(permalinkDay) ? permalinkDay : days[days.length - 1])
+            const permalink = readPermalink()
+            setSelectedDate(permalink.day && days.includes(permalink.day) ? permalink.day : days[days.length - 1])
+            if (permalink.compare && days.includes(permalink.compare)) setCompareDate(permalink.compare)
             if (hasMissingHistoricMonth(days)) {
                 enqueueSnackbar(SnackbarMessage.HistoricDataProcessing, {variant: "info"})
             }
@@ -90,7 +105,9 @@ export const DateProvider: FunctionComponent<DateProviderProps> = ({children}) =
                 selectedDate,
                 setSelectedDate,
                 availableDays,
-                setAvailableDays
+                setAvailableDays,
+                compareDate: effectiveCompareDate,
+                setCompareDate,
             }}>
             {children}
         </DateContext.Provider>

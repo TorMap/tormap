@@ -188,6 +188,34 @@ class CliTest :
             )
             api.run("usage", format = "csv").stdout.lines().drop(1).first() shouldBe "us,900,800,1000,90"
             api.run("usage", "-c", "DE", format = "csv").stdout.lines().drop(1).first() shouldBe "de,200,,,90"
+
+            api.route(
+                "/v1/events",
+                """[
+                 {"id":"cn","title":"China blocks relays","from":"2009-09-24","to":"2009-09-25","countries":["CN"],"links":["https://example.com/cn"],"source":{"name":"TorMap","url":"https://github.com/","license":null,"licenseUrl":null}},
+                 {"id":"all","title":"Sybil relays removed","from":"2014-12-26","to":"2014-12-28","countries":[],"links":["https://example.com/all"],"source":{"name":"Tor Metrics timeline","url":"https://metrics.torproject.org/news.html","license":"CC BY 3.0 US","licenseUrl":null}},
+                 {"id":"ir","title":"Iran, ongoing","from":"2021-01-01","to":null,"countries":["IR"],"links":["https://example.com/ir"],"source":{"name":"TorMap","url":"https://github.com/","license":null,"licenseUrl":null}}
+                ]""",
+            )
+            api.run("events", "--day", "2014-12-27", format = "csv").stdout.lines().drop(1).first() shouldBe
+                "all,2014-12-26,2014-12-28,,Sybil relays removed,https://example.com/all,Tor Metrics timeline"
+            api.run("events", "--from", "2025-01-01", format = "csv").stdout.lines().drop(1).first() shouldStartWith
+                "ir,"
+            api.run("events", "-c", "cn", format = "csv").stdout.lines().drop(1).filter { it.isNotEmpty() }
+                .map { it.substringBefore(',') } shouldBe listOf("cn", "all")
+            api.run("events", "--day", "2000-01-01").exitCode shouldBe ExitCode.NOT_FOUND
+            api.run("events").stdout shouldContain "\"licenseUrl\""
+        }
+
+        "events skips malformed countries instead of crashing" {
+            api.route(
+                "/v1/events",
+                """[{"id":"odd","title":"Odd","from":"2020-01-01","to":"2020-01-02","countries":[{"x":1},["CN"],"CN"],"links":[],"source":{"name":"TorMap"}}]""",
+            )
+            api.run("events", "-c", "CN", format = "csv").let {
+                it.exitCode shouldBe ExitCode.OK
+                it.stdout.lines()[1] shouldStartWith "odd,"
+            }
         }
 
         "usage without a day uses the latest day that has estimates" {

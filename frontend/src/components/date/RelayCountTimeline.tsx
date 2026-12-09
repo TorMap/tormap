@@ -15,7 +15,7 @@ const chartHeight = 100
  */
 export const RelayCountTimeline: FunctionComponent = () => {
     // App context
-    const {availableDays, selectedDate, setSelectedDate} = useDate()
+    const {availableDays, selectedDate, setSelectedDate, compareDate} = useDate()
     const theme = useTheme()
 
     // Component state
@@ -70,8 +70,13 @@ export const RelayCountTimeline: FunctionComponent = () => {
             }
         })
         const selectedIndex = selectedDate ? availableDays.indexOf(selectedDate) : -1
-        return {segments, outliers, min, max, selectedX: selectedIndex >= 0 ? x(selectedIndex) : undefined}
-    }, [availableDays, counts, selectedDate])
+        const compareIndex = compareDate ? availableDays.indexOf(compareDate) : -1
+        return {
+            segments, outliers, min, max,
+            selectedX: selectedIndex >= 0 ? x(selectedIndex) : undefined,
+            compareX: compareIndex >= 0 ? x(compareIndex) : undefined,
+        }
+    }, [availableDays, counts, selectedDate, compareDate])
 
     if (!chart) return null
 
@@ -101,6 +106,17 @@ export const RelayCountTimeline: FunctionComponent = () => {
                         x1={chart.selectedX} x2={chart.selectedX} y1={0} y2={chartHeight}
                         stroke={theme.palette.text.secondary}
                         strokeWidth={1}
+                        vectorEffect="non-scaling-stroke"
+                    />
+                ) : null}
+                {/* The second day of a comparison */}
+                {chart.compareX !== undefined ? (
+                    <line
+                        data-testid="relay-count-compare-day"
+                        x1={chart.compareX} x2={chart.compareX} y1={0} y2={chartHeight}
+                        stroke={theme.palette.text.secondary}
+                        strokeWidth={1}
+                        strokeDasharray="4 3"
                         vectorEffect="non-scaling-stroke"
                     />
                 ) : null}

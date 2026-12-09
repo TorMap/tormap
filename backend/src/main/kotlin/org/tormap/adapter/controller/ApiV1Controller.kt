@@ -15,21 +15,31 @@ import org.tormap.adapter.controller.exception.RelayNotFoundException
 import org.tormap.adapter.dto.AutonomousSystemDto
 import org.tormap.adapter.dto.CountryUsageDto
 import org.tormap.adapter.dto.DailyRelayCountDto
+import org.tormap.adapter.dto.v1.BandwidthWeightsV1Dto
+import org.tormap.adapter.dto.v1.CountryStatisticsV1Dto
+import org.tormap.adapter.dto.v1.DailyTrafficV1Dto
 import org.tormap.adapter.dto.v1.FamilyV1Dto
 import org.tormap.adapter.dto.v1.RelayDetailsV1Dto
+import org.tormap.adapter.dto.v1.RelayEventV1Dto
 import org.tormap.adapter.dto.v1.RelayIdentifiersV1Dto
 import org.tormap.adapter.dto.v1.RelayMonthV1Dto
 import org.tormap.adapter.dto.v1.RelaySearchV1Dto
+import org.tormap.adapter.dto.v1.RelayTrafficV1Dto
 import org.tormap.adapter.dto.v1.RelayV1Dto
 import org.tormap.config.CacheConfig
+import org.tormap.database.repository.ConsensusBandwidthWeightsRepository
 import org.tormap.database.repository.RelayDetailsRepositoryImpl
+import org.tormap.database.repository.RelayTrafficRepository
 import org.tormap.service.ApiV1RelaysOfDayService
+import org.tormap.service.CountryStatisticsService
 import org.tormap.service.RelayDetailsQueryService
+import org.tormap.service.RelayEventService
 import org.tormap.service.search.RelaySearchQuery
 import org.tormap.service.search.RelaySearchService
+import org.tormap.util.CanonicalDates
+import org.tormap.util.PathSelection
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeParseException
 
 /**
  * The public, versioned API for the TorMap CLI and other clients. GET only.
@@ -51,6 +61,10 @@ class ApiV1Controller(
     private val relayDetailsRepositoryImpl: RelayDetailsRepositoryImpl,
     private val relayDetailsQueryService: RelayDetailsQueryService,
     private val apiV1RelaysOfDayService: ApiV1RelaysOfDayService,
+    private val countryStatisticsService: CountryStatisticsService,
+    private val relayEventService: RelayEventService,
+    private val consensusBandwidthWeightsRepository: ConsensusBandwidthWeightsRepository,
+    private val relayTrafficRepository: RelayTrafficRepository,
     private val relaySearchService: RelaySearchService,
 ) {
     companion object {
@@ -66,12 +80,56 @@ class ApiV1Controller(
     @Operation(
         summary =
         "Returns all relays of a day with fingerprint, nickname, country, location, flags, consensus weight, " +
-            "autonomous system and family.",
+            "autonomous system, family and observed bandwidth.",
     )
     @GetMapping("days/{day}/relays")
     fun getRelaysOfDay(@PathVariable day: String): ResponseEntity<List<RelayV1Dto>> {
         val relaysOfDay = apiV1RelaysOfDayService.getRelaysOfDay(parseDay(day))
         return ResponseEntity.ok().eTag(relaysOfDay.eTag).body(relaysOfDay.relays)
+    }
+
+    @Operation(
+        summary = "Returns the bandwidth-weights of the first consensus of a day, which clients use with the " +
+            "consensus weights to pick guard, middle and exit relays. 404 if the consensuses of the day had none.",
+    )
+    @GetMapping("days/{day}/bandwidth-weights")
+    fun getBandwidthWeights(@PathVariable day: String): BandwidthWeightsV1Dto {
+        val date = parseDay(day)
+        val weights = consensusBandwidthWeightsRepository.findByDay(date)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "No bandwidth weights for this day.")
+        return BandwidthWeightsV1Dto(date, PathSelection.BANDWIDTH_WEIGHT_SCALE, weights)
+    }
+
+    @Operation(
+        summary = "Returns the bytes each relay read and wrote on a day (UTC), as reported in their extra-info " +
+            "descriptors, ordered by fingerprint. Empty if TorMap has no traffic for the day.",
+    )
+    // Days without traffic are not cached, so requests for made-up days can not evict the days that have data
+    @Cacheable(CacheConfig.API_V1_TRAFFIC_PER_DAY, key = "#day", unless = "#result.isEmpty()")
+    @GetMapping("days/{day}/traffic")
+    fun getTrafficOfDay(@PathVariable day: String): List<RelayTrafficV1Dto> =
+        relayTrafficRepository.findAllByDay(parseDay(day)).map {
+            RelayTrafficV1Dto(it.fingerprint, it.readBytes, it.writtenBytes)
+        }
+
+    @Operation(
+        summary = "Returns the bytes a relay read and wrote per day (UTC) in a month (like 2024-05, default: the " +
+            "latest month with data), as reported in its extra-info descriptors, oldest first.",
+    )
+    @GetMapping("relays/{fingerprint}/traffic")
+    fun getRelayTraffic(
+        @PathVariable fingerprint: String,
+        @RequestParam(required = false) month: String?,
+    ): List<DailyTrafficV1Dto> {
+        val normalizedFingerprint = parseFingerprint(fingerprint)
+        val yearMonth = month?.let(::parseMonth)
+            ?: relayLocationController.getDays().maxOrNull()?.let(YearMonth::from)
+            ?: return emptyList()
+        return relayTrafficRepository.findAllByFingerprint(
+            normalizedFingerprint,
+            yearMonth.atDay(1),
+            yearMonth.atEndOfMonth(),
+        ).map { DailyTrafficV1Dto(it.day, it.readBytes, it.writtenBytes) }
     }
 
     // The fingerprint is the relay's identity in Tor and stays the same across months, unlike the internal details ID.
@@ -185,19 +243,25 @@ class ApiV1Controller(
     @GetMapping("country-usage/{day}")
     fun getCountryUsage(@PathVariable day: String): List<CountryUsageDto> = countryUsageController.getDay(parseDay(day))
 
-    // Path and query values are untrusted: malformed values are client errors, and padded years like +0002024 are
-    // rejected because they would parse to the same date but create more cache keys
-    private fun parseDay(day: String): LocalDate {
-        val date = try {
-            LocalDate.parse(day)
-        } catch (_: DateTimeParseException) {
-            null
-        }
-        if (date == null || date.toString() != day) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The day must be a date like 2024-05-01.")
-        }
-        return date
-    }
+    @Operation(
+        summary =
+        "Returns the population and the share of internet users per country for the year of a day, or the latest " +
+            "earlier year with a value. Source: World Bank (CC BY 4.0).",
+    )
+    @GetMapping("country-statistics/{day}")
+    fun getCountryStatistics(@PathVariable day: String): List<CountryStatisticsV1Dto> =
+        countryStatisticsService.forYear(parseDay(day).year)
+
+    @Operation(
+        summary = "Returns events that may explain unusual days in the number of relays, oldest first. Sources: " +
+            "the curated list in the TorMap repository and the Tor Metrics timeline (CC BY 3.0 US).",
+    )
+    @GetMapping("events")
+    fun getEvents(): List<RelayEventV1Dto> = relayEventService.getEvents()
+
+    // Path and query values are untrusted: malformed values are client errors, see CanonicalDates
+    private fun parseDay(day: String): LocalDate = CanonicalDates.parseDay(day)
+        ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The day must be a date like 2024-05-01.")
 
     private fun parseFingerprint(fingerprint: String): String {
         if (!FINGERPRINT.matches(fingerprint)) {
@@ -206,15 +270,6 @@ class ApiV1Controller(
         return fingerprint.uppercase()
     }
 
-    private fun parseMonth(month: String): YearMonth {
-        val yearMonth = try {
-            YearMonth.parse(month)
-        } catch (_: DateTimeParseException) {
-            null
-        }
-        if (yearMonth == null || yearMonth.toString() != month) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The month must be like 2024-05.")
-        }
-        return yearMonth
-    }
+    private fun parseMonth(month: String): YearMonth = CanonicalDates.parseMonth(month)
+        ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The month must be like 2024-05.")
 }
