@@ -160,7 +160,8 @@ Relay data is public by design, so confidentiality of relay data is not an asset
 - Tor Metrics import: one fixed configured URL (http(s) only, no redirects), connect and request timeouts, at most
   128 MB read per response, every line validated (strict date, `[a-z]{2}` country, bounded numbers, no future dates),
   bound parameters only. The API serves the stored rows for a validated `LocalDate`, cached per day with a bounded cache.
-- Relay events: two fixed configured URLs (http(s) only, no redirects), connect and request timeouts, at most 1 MB
+- Relay events: two fixed configured URLs (http(s) only, no redirects), connect and request timeouts, a deadline for
+  reading the body (`DeadlineInputStream` closes a stalled download), at most 1 MB
   read for the curated list and 16 MB for the feed. The curated list is rejected as a whole on any unknown field or
   invalid value (strict dates, ISO 3166 codes, titles without control characters, https links without credentials),
   the same check the backend tests run on the file in the repository. The Atom parser refuses DTDs and external
