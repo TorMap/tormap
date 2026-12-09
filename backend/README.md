@@ -210,8 +210,10 @@ proxy or CDN connects from another address, add it there, e.g. via `SERVER_TOMCA
 
 Measured on tormap.org in late 2026:
 
-- Disk: about 50 GB for the first import (CollecTor archives since 2007 and the database). It grows by about 1 GB a
-  month, about half of it the new month's CollecTor archives. Logs are capped at 1 GB.
+- Disk: about 50 GB for the first import (CollecTor archives since 2007 and the database), plus about 6 GB for the
+  relay traffic of all years (`TORMAP_TRAFFIC_FROM_MONTH`, e.g. `2020-01`, imports less). It grows by about 1 GB a
+  month, about half of it the new month's CollecTor archives. The extra-info archives (about 50 GB for all years) are
+  deleted after their import, so at most one (up to 500 MB) is on disk at a time. Logs are capped at 1 GB.
 - RAM: a JVM max heap of 2 GB (`-Xmx2g`, about 3 GB for the backend container). After garbage collection about
   0.5 GB stays in use, peaks reach 1.5 GB while a large archive is imported. Without `-Xmx` the JVM takes a quarter of
   the machine's RAM.

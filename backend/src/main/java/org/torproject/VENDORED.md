@@ -49,6 +49,8 @@ Keep this list current. Re-apply each patch after copying a new upstream release
 10. `index/DescriptorIndexCollector`: count downloads by outcome in the Micrometer metric
     `tormap.collector.downloads` (`stored`, `size_mismatch`, `too_large`, `failed`, `index_failed`), through the
     global registry.
+11. `index/DescriptorIndexCollector`: `fetchRemoteFiles` is public, so `RelayTrafficImportService` can fetch, import and
+    delete the extra-info archives one by one instead of keeping all of them (about 50 GB) on disk.
 
 ## Upgrading
 
@@ -58,4 +60,4 @@ Keep this list current. Re-apply each patch after copying a new upstream release
 3. Replace `descriptor/` and the top-level docs with the upstream copy in one commit, then re-apply the local patches in
    separate commits.
 4. Parse a few days of recent consensuses and server descriptors with the old and new version and compare the fields
-   TorMap stores (see `RelayDetails` and `RelayLocation`).
+   TorMap stores (see `RelayDetails`, `RelayLocation` and `DailyTrafficAggregator`).

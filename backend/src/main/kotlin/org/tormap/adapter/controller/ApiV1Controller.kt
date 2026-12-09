@@ -15,15 +15,21 @@ import org.tormap.adapter.controller.exception.RelayNotFoundException
 import org.tormap.adapter.dto.AutonomousSystemDto
 import org.tormap.adapter.dto.CountryUsageDto
 import org.tormap.adapter.dto.DailyRelayCountDto
+import org.tormap.adapter.dto.v1.BandwidthWeightsV1Dto
+import org.tormap.adapter.dto.v1.DailyTrafficV1Dto
 import org.tormap.adapter.dto.v1.FamilyV1Dto
 import org.tormap.adapter.dto.v1.RelayDetailsV1Dto
 import org.tormap.adapter.dto.v1.RelayIdentifiersV1Dto
 import org.tormap.adapter.dto.v1.RelayMonthV1Dto
+import org.tormap.adapter.dto.v1.RelayTrafficV1Dto
 import org.tormap.adapter.dto.v1.RelayV1Dto
 import org.tormap.config.CacheConfig
+import org.tormap.database.repository.ConsensusBandwidthWeightsRepository
 import org.tormap.database.repository.RelayDetailsRepositoryImpl
+import org.tormap.database.repository.RelayTrafficRepository
 import org.tormap.service.ApiV1RelaysOfDayService
 import org.tormap.service.RelayDetailsQueryService
+import org.tormap.util.PathSelection
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -48,6 +54,8 @@ class ApiV1Controller(
     private val relayDetailsRepositoryImpl: RelayDetailsRepositoryImpl,
     private val relayDetailsQueryService: RelayDetailsQueryService,
     private val apiV1RelaysOfDayService: ApiV1RelaysOfDayService,
+    private val consensusBandwidthWeightsRepository: ConsensusBandwidthWeightsRepository,
+    private val relayTrafficRepository: RelayTrafficRepository,
 ) {
     companion object {
         const val PATH = "/v1/"
@@ -62,12 +70,54 @@ class ApiV1Controller(
     @Operation(
         summary =
         "Returns all relays of a day with fingerprint, nickname, country, location, flags, consensus weight, " +
-            "autonomous system and family.",
+            "autonomous system, family and observed bandwidth.",
     )
     @GetMapping("days/{day}/relays")
     fun getRelaysOfDay(@PathVariable day: String): ResponseEntity<List<RelayV1Dto>> {
         val relaysOfDay = apiV1RelaysOfDayService.getRelaysOfDay(parseDay(day))
         return ResponseEntity.ok().eTag(relaysOfDay.eTag).body(relaysOfDay.relays)
+    }
+
+    @Operation(
+        summary = "Returns the bandwidth-weights of the first consensus of a day, which clients use with the " +
+            "consensus weights to pick guard, middle and exit relays. 404 if the consensuses of the day had none.",
+    )
+    @GetMapping("days/{day}/bandwidth-weights")
+    fun getBandwidthWeights(@PathVariable day: String): BandwidthWeightsV1Dto {
+        val date = parseDay(day)
+        val weights = consensusBandwidthWeightsRepository.findByDay(date)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "No bandwidth weights for this day.")
+        return BandwidthWeightsV1Dto(date, PathSelection.BANDWIDTH_WEIGHT_SCALE, weights)
+    }
+
+    @Operation(
+        summary = "Returns the bytes each relay read and wrote on a day (UTC), as reported in their extra-info " +
+            "descriptors, ordered by fingerprint. Empty if TorMap has no traffic for the day.",
+    )
+    @GetMapping("days/{day}/traffic")
+    fun getTrafficOfDay(@PathVariable day: String): List<RelayTrafficV1Dto> =
+        relayTrafficRepository.findAllByDay(parseDay(day)).map {
+            RelayTrafficV1Dto(it.fingerprint, it.readBytes, it.writtenBytes)
+        }
+
+    @Operation(
+        summary = "Returns the bytes a relay read and wrote per day (UTC) in a month (like 2024-05, default: the " +
+            "latest month with data), as reported in its extra-info descriptors, oldest first.",
+    )
+    @GetMapping("relays/{fingerprint}/traffic")
+    fun getRelayTraffic(
+        @PathVariable fingerprint: String,
+        @RequestParam(required = false) month: String?,
+    ): List<DailyTrafficV1Dto> {
+        val normalizedFingerprint = parseFingerprint(fingerprint)
+        val yearMonth = month?.let(::parseMonth)
+            ?: relayLocationController.getDays().maxOrNull()?.let(YearMonth::from)
+            ?: return emptyList()
+        return relayTrafficRepository.findAllByFingerprint(
+            normalizedFingerprint,
+            yearMonth.atDay(1),
+            yearMonth.atEndOfMonth(),
+        ).map { DailyTrafficV1Dto(it.day, it.readBytes, it.writtenBytes) }
     }
 
     // The fingerprint is the relay's identity in Tor and stays the same across months, unlike the internal details ID.

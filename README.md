@@ -39,7 +39,7 @@ system, and serves the result to a web map.
 
 Prebuilt images for the [backend](https://hub.docker.com/r/tormap/backend) and the
 [frontend](https://hub.docker.com/r/tormap/frontend) are on Docker Hub, together with an example
-[`docker-compose.yml`](backend/docker-compose.yml). The backend needs about 50 GB of disk space (growing by about 1 GB a
+[`docker-compose.yml`](backend/docker-compose.yml). The backend needs about 55 GB of disk space (growing by about 1 GB a
 month), a 2 GB Java heap and several hours for the first import. See the [backend deployment guide](backend/README.md#deploy)
 for the reverse proxy, configuration and [hardware](backend/README.md#hardware--vm-requirements).
 
