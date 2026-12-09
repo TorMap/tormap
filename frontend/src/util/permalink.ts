@@ -3,11 +3,19 @@ export interface Permalink {
     lng?: number
     zoom?: number
     day?: string
+    /**
+     * The second day of a comparison of two days
+     */
+    compare?: string
 }
 
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/
 const minZoom = 2
 const maxZoom = 18
+
+function isValidDay(day: string | null): day is string {
+    return day !== null && dayPattern.test(day) && !Number.isNaN(Date.parse(day))
+}
 
 function parseNumber(value: string | null, min: number, max: number): number | undefined {
     if (value === null || value.trim() === "") return undefined
@@ -16,7 +24,7 @@ function parseNumber(value: string | null, min: number, max: number): number | u
 }
 
 /**
- * Parses a location hash like `#lat=30&lng=0&zoom=3&day=2024-05-01`.
+ * Parses a location hash like `#lat=30&lng=0&zoom=3&day=2024-05-01&compare=2024-04-01`.
  * The hash is untrusted input, so every value is validated and invalid values are dropped.
  * Latitude and longitude are only returned as a pair.
  * @param hash - The location hash, with or without the leading `#`
@@ -27,13 +35,15 @@ export function parsePermalink(hash: string): Permalink {
     const lng = parseNumber(params.get("lng"), -180, 180)
     const zoom = parseNumber(params.get("zoom"), minZoom, maxZoom)
     const day = params.get("day")
+    const compare = params.get("compare")
     const result: Permalink = {}
     if (lat !== undefined && lng !== undefined) {
         result.lat = lat
         result.lng = lng
     }
     if (zoom !== undefined) result.zoom = Math.round(zoom)
-    if (day !== null && dayPattern.test(day) && !Number.isNaN(Date.parse(day))) result.day = day
+    if (isValidDay(day)) result.day = day
+    if (isValidDay(compare)) result.compare = compare
     return result
 }
 
@@ -48,6 +58,7 @@ export function formatPermalink(permalink: Permalink): string {
     }
     if (permalink.zoom !== undefined) params.set("zoom", String(permalink.zoom))
     if (permalink.day !== undefined) params.set("day", permalink.day)
+    if (permalink.compare !== undefined) params.set("compare", permalink.compare)
     return params.toString()
 }
 
