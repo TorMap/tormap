@@ -1,12 +1,96 @@
 {
   "events": [
     {
+      "id": "2007-11-missing-consensuses",
+      "title": "Consensuses are missing from the archive, so fewer relays are counted",
+      "from": "2007-11-12",
+      "to": "2007-11-12",
+      "countries": [],
+      "links": [
+        "https://archives.seul.org/or/dev/Jan-2015/msg00118.html",
+        "https://collector.torproject.org/archive/relay-descriptors/consensuses/"
+      ]
+    },
+    {
+      "id": "2008-09-torism-relays",
+      "title": "Some consensuses are missing and a small group of relays named torism comes online",
+      "from": "2008-09-19",
+      "to": "2008-09-19",
+      "countries": [],
+      "links": ["https://archives.seul.org/or/dev/Jan-2015/msg00118.html"]
+    },
+    {
+      "id": "2008-10-missing-consensuses",
+      "title": "Only 15 of 24 hourly consensuses are archived, and the next day is missing",
+      "from": "2008-10-24",
+      "to": "2008-10-25",
+      "countries": [],
+      "links": [
+        "https://collector.torproject.org/archive/relay-descriptors/consensuses/consensuses-2008-10.tar.xz",
+        "https://archives.seul.org/or/dev/Jan-2015/msg00118.html"
+      ]
+    },
+    {
       "id": "2009-09-china-blocks-public-relays",
       "title": "China blocks the public relays and directory authorities",
       "from": "2009-09-24",
       "to": "2009-09-25",
       "countries": ["CN"],
       "links": ["https://blog.torproject.org/tor-partially-blocked-china/"]
+    },
+    {
+      "id": "2010-06-planetlab-relays",
+      "title": "Several hundred relays of a research experiment on PlanetLab come online",
+      "from": "2010-06-26",
+      "to": "2010-06-28",
+      "countries": [],
+      "links": [
+        "https://archives.seul.org/or/dev/Jan-2015/msg00118.html",
+        "https://arxiv.org/abs/1602.07787"
+      ]
+    },
+    {
+      "id": "2010-10-trotsky-relays",
+      "title": "Again many relays named trotsky come online, suspected to be part of a botnet",
+      "from": "2010-10-02",
+      "to": "2010-10-03",
+      "countries": ["SI", "HR"],
+      "links": ["https://archives.seul.org/or/dev/Jan-2015/msg00118.html"]
+    },
+    {
+      "id": "2011-03-missing-consensuses",
+      "title": "Only 11 of 24 hourly consensuses are archived, so fewer relays are counted",
+      "from": "2011-03-06",
+      "to": "2011-03-06",
+      "countries": [],
+      "links": ["https://collector.torproject.org/archive/relay-descriptors/consensuses/consensuses-2011-03.tar.xz"]
+    },
+    {
+      "id": "2012-01-missing-consensuses",
+      "title": "Only 6 of 24 hourly consensuses are archived, so fewer relays are counted",
+      "from": "2012-01-08",
+      "to": "2012-01-08",
+      "countries": [],
+      "links": ["https://collector.torproject.org/archive/relay-descriptors/consensuses/consensuses-2012-01.tar.xz"]
+    },
+    {
+      "id": "2012-11-ec2-relays",
+      "title": "Several hundred related relays, many in Amazon EC2, come online for a day",
+      "from": "2012-11-15",
+      "to": "2012-11-15",
+      "countries": ["US"],
+      "links": ["https://archives.seul.org/or/dev/Jan-2015/msg00118.html"]
+    },
+    {
+      "id": "2013-02-ec2-relays",
+      "title": "A similar group in Amazon EC2 comes online; a study collected onion service descriptors that day",
+      "from": "2013-02-04",
+      "to": "2013-02-04",
+      "countries": ["US"],
+      "links": [
+        "https://archives.seul.org/or/dev/Jan-2015/msg00118.html",
+        "https://lists.torproject.org/pipermail/tor-talk/2013-September/029856.html"
+      ]
     },
     {
       "id": "2014-07-relay-early-attack-relays-removed",
@@ -23,6 +107,17 @@
       "to": "2014-12-28",
       "countries": [],
       "links": ["https://lists.torproject.org/pipermail/tor-talk/2014-December/036192.html"]
+    },
+    {
+      "id": "2026-02-kimwolf-exit-relays",
+      "title": "About 7,000 short-lived exit relays on home connections, likely the Kimwolf IoT botnet",
+      "from": "2026-02-04",
+      "to": "2026-02-05",
+      "countries": ["AR", "US"],
+      "links": [
+        "https://lists.torproject.org/mailman3/hyperkitty/list/network-health@lists.torproject.org/message/RISXMNKEWQYFPLGBFHDXUKCSC7AEE5ZF/",
+        "https://krebsonsecurity.com/2026/02/kimwolf-botnet-swamps-anonymity-network-i2p/"
+      ]
     }
   ],
   "hiddenTorMetricsEntries": []

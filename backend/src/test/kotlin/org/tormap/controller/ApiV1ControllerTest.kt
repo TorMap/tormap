@@ -283,14 +283,14 @@ class ApiV1ControllerTest(
     }
 
     "lists the bundled events with their source until the first download" {
+        val china = "$[?(@.id == '2009-09-china-blocks-public-relays')]"
         mockMvc.perform(get("/v1/events"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$[0].id").value("2009-09-china-blocks-public-relays"))
-            .andExpect(jsonPath("$[0].from").value("2009-09-24"))
-            .andExpect(jsonPath("$[0].to").value("2009-09-25"))
-            .andExpect(jsonPath("$[0].countries[0]").value("CN"))
-            .andExpect(jsonPath("$[0].links[0]").value("https://blog.torproject.org/tor-partially-blocked-china/"))
-            .andExpect(jsonPath("$[0].source.name").value("TorMap"))
+            .andExpect(jsonPath("$china.from").value("2009-09-24"))
+            .andExpect(jsonPath("$china.to").value("2009-09-25"))
+            .andExpect(jsonPath("$china.countries[0]").value("CN"))
+            .andExpect(jsonPath("$china.links[0]").value("https://blog.torproject.org/tor-partially-blocked-china/"))
+            .andExpect(jsonPath("$china.source.name").value("TorMap"))
     }
 
     listOf("abc", "2024-13-01", "2024-02-30", "2024-5-1", "+0002024-05-01").forEach { day ->
