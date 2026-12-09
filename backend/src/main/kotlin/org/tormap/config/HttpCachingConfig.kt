@@ -3,6 +3,8 @@ package org.tormap.config
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.boot.web.servlet.FilterRegistrationBean
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpHeaders
@@ -17,6 +19,13 @@ class HttpCachingConfig(
     @param:Value("\${app.http.cache.public.max-age-seconds:0}")
     private val publicCacheMaxAgeSeconds: Long,
 ) : WebMvcConfigurer {
+
+    /** Keeps shared caches from storing a busy or failing response of the paths that get the public header below. */
+    @Bean
+    fun transientErrorNoStoreFilterRegistration(): FilterRegistrationBean<TransientErrorNoStoreFilter> =
+        FilterRegistrationBean(TransientErrorNoStoreFilter()).apply {
+            addUrlPatterns("/relay/*", "/v1/*", "/lite/*")
+        }
 
     override fun addInterceptors(registry: InterceptorRegistry) {
         registry.addInterceptor(object : HandlerInterceptor {
