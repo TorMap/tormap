@@ -77,11 +77,14 @@ export const DateProvider: FunctionComponent<DateProviderProps> = ({children}) =
     const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined)
     const [compareDate, setCompareDate] = useState<string | undefined>(undefined)
     const {enqueueSnackbar} = useSnackbar();
+    // A day compared with itself shows no changes, so it counts as no comparison. The compare day is kept, so the
+    // comparison comes back once playback or the slider moves on from it.
+    const effectiveCompareDate = compareDate !== selectedDate ? compareDate : undefined
 
     // Keeps the day in the URL, so the current view can be shared
     useEffect(() => {
-        if (selectedDate) writePermalink({day: selectedDate, compare: compareDate})
-    }, [selectedDate, compareDate])
+        if (selectedDate) writePermalink({day: selectedDate, compare: effectiveCompareDate})
+    }, [selectedDate, effectiveCompareDate])
 
     // Selects the day from the URL if available, otherwise the latest day, whenever new days are available
     const setAvailableDays = useCallback((days: string[]) => {
@@ -103,7 +106,7 @@ export const DateProvider: FunctionComponent<DateProviderProps> = ({children}) =
                 setSelectedDate,
                 availableDays,
                 setAvailableDays,
-                compareDate,
+                compareDate: effectiveCompareDate,
                 setCompareDate,
             }}>
             {children}

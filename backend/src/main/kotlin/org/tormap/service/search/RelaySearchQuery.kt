@@ -77,7 +77,8 @@ data class RelaySearchQuery(
                 )
                 invalidIf(this.limit !in 1..MAX_LIMIT, "'limit' must be between 1 and $MAX_LIMIT.")
                 invalidIf(
-                    this.offset < 0 || this.offset + this.limit > MAX_RESULTS,
+                    // Compared without adding, so a huge offset can't overflow past the check
+                    this.offset < 0 || this.offset > MAX_RESULTS - this.limit,
                     "'offset' must not be negative, and 'offset' plus 'limit' at most $MAX_RESULTS. " +
                         "Narrow the search down instead.",
                 )

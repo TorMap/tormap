@@ -207,6 +207,17 @@ class CliTest :
             api.run("events").stdout shouldContain "\"licenseUrl\""
         }
 
+        "events skips malformed countries instead of crashing" {
+            api.route(
+                "/v1/events",
+                """[{"id":"odd","title":"Odd","from":"2020-01-01","to":"2020-01-02","countries":[{"x":1},["CN"],"CN"],"links":[],"source":{"name":"TorMap"}}]""",
+            )
+            api.run("events", "-c", "CN", format = "csv").let {
+                it.exitCode shouldBe ExitCode.OK
+                it.stdout.lines()[1] shouldStartWith "odd,"
+            }
+        }
+
         "usage without a day uses the latest day that has estimates" {
             api.route("/v1/country-usage/2024-03-05", "[]")
             api.route("/v1/country-usage/2024-03-04", "[]")
