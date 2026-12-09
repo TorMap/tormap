@@ -1,4 +1,5 @@
 import {
+    Animation as AnimationIcon,
     BubbleChart as BubbleChartIcon,
     DirectionsRun as DirectionsRunIcon,
     Functions as FunctionsIcon,
@@ -41,3 +42,4 @@ export const CoordinatesIcon = <BubbleChartIcon/>
 export const HeatmapIcon = <WhatshotIcon/>
 export const BandwidthIcon = <SpeedIcon/>
 export const TrafficIcon = <SwapHorizIcon/>
+export const TrafficAnimationIcon = <AnimationIcon/>

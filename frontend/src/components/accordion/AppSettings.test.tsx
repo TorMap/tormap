@@ -189,7 +189,8 @@ describe("AppSettings consensus weight", () => {
         await openSection()
         await page.getByRole("switch", {name: "Size relay markers"}).hover()
         await expect.element(page.getByRole("tooltip")).toHaveTextContent("Sizes the markers by the consensus weight of the relays at a location.")
-        await expect.element(page.getByText("The weight directory authorities assign to a relay. Tor clients use it to pick relays, so it shows how likely a relay is picked, not how much traffic it carried.")).toBeVisible()
+        await page.getByRole("combobox", {name: "Size by"}).hover()
+        await expect.element(page.getByRole("tooltip")).toHaveTextContent("The weight directory authorities assign to a relay. Tor clients use it to pick relays, so it shows how likely a relay is picked, not how much traffic it carried.")
     })
 
     it("toggles the sizing once weights are available", async () => {
@@ -381,7 +382,8 @@ describe("AppSettings relay size and traffic animation", () => {
         await page.getByRole("combobox", {name: "Size by"}).click()
         await page.getByRole("option", {name: "Traffic"}).click()
         await expect.element(page.getByRole("status", {name: "size state"})).toHaveTextContent("traffic:false")
-        await expect.element(page.getByText(/extra-info descriptors/)).toBeVisible()
+        await page.getByRole("combobox", {name: "Size by"}).hover()
+        await expect.element(page.getByRole("tooltip")).toHaveTextContent("The bytes a relay wrote on the selected day (UTC), as it reported in its extra-info descriptors. The latest day may not be complete yet.")
         await expect.element(page.getByRole("switch", {name: "Size relay markers"})).toBeEnabled()
     })
 
@@ -397,8 +399,11 @@ describe("AppSettings relay size and traffic animation", () => {
     it("turns the simulated traffic on and says that it is a simulation", async () => {
         await renderWithProviders(<><AppSettings elevation={0}/><SizeState/></>)
         await page.getByRole("button", {name: "Traffic animation"}).click()
-        await expect.element(page.getByText(/A simulation, not real connections/)).toBeVisible()
-        await page.getByRole("switch", {name: "Animate simulated traffic"}).click()
+        // The explanation is in the tooltip, not in the panel
+        await expect.element(page.getByText(/A simulation, not real connections/)).not.toBeInTheDocument()
+        await page.getByRole("switch", {name: "Simulate traffic"}).hover()
+        await expect.element(page.getByRole("tooltip")).toHaveTextContent("A simulation, not real connections: circuits are built like Tor clients do, from the consensus weights of the day. Clients start in countries by the estimated Tor users, and the number of circuits follows the traffic relays reported (one circuit per second for each GB/s).")
+        await page.getByRole("switch", {name: "Simulate traffic"}).click()
         await expect.element(page.getByRole("status", {name: "size state"})).toHaveTextContent("consensusWeight:true")
     })
 })

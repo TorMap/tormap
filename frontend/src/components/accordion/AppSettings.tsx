@@ -18,7 +18,7 @@ import {FunctionComponent, ReactNode, useState} from "react";
 
 import {defaultSettings, tooltipTimeDelay} from "../../config";
 import {useSettings} from "../../context/settings-context";
-import {AutonomousSystemIcon, CoordinatesIcon, EarthIcon, HeatmapIcon, RelayFamilyIcon} from "../../types/icons";
+import {AutonomousSystemIcon, CoordinatesIcon, EarthIcon, HeatmapIcon, RelayFamilyIcon, TrafficAnimationIcon} from "../../types/icons";
 import {RelayFlagLabel, RelayType, RelayTypeLabel, RelayTypeTooltip} from "../../types/relay";
 import {
     relayMustIncludeFlagOptions,
@@ -271,19 +271,25 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                 </AccordionSummary>
                 <AccordionDetails sx={detailsSx}>
                     <FormGroup>
-                        <TextField
-                            select
-                            size="small"
-                            label="Size by"
-                            value={settings.sizeMetric}
-                            onChange={event => setSettings({...settings, sizeMetric: event.target.value as SizeMetric})}
-                            helperText={sizeMetricOption.description}
-                            sx={{mb: 1}}
+                        <Tooltip
+                            title={sizeMetricOption.description}
+                            placement={"left"}
+                            enterDelay={tooltipTimeDelay}
+                            describeChild
                         >
-                            {sizeMetricOptions.map(option =>
-                                <MenuItem key={option.metric} value={option.metric}>{option.label}</MenuItem>
-                            )}
-                        </TextField>
+                            <TextField
+                                select
+                                size="small"
+                                label="Size by"
+                                value={settings.sizeMetric}
+                                onChange={event => setSettings({...settings, sizeMetric: event.target.value as SizeMetric})}
+                                sx={{mb: 1}}
+                            >
+                                {sizeMetricOptions.map(option =>
+                                    <MenuItem key={option.metric} value={option.metric}>{option.label}</MenuItem>
+                                )}
+                            </TextField>
+                        </Tooltip>
                         <Tooltip
                             title={`Sizes the markers by the ${sizeMetricOption.label.toLowerCase()} of the relays at a location.`}
                             placement={"left"}
@@ -389,36 +395,45 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                 </AccordionSummary>
                 <AccordionDetails sx={detailsSx}>
                     <FormGroup>
+                        <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between"}}>
+                            <Tooltip
+                                title={reducedMotion
+                                    ? "Off, because your device asks for reduced motion."
+                                    : "A simulation, not real connections: circuits are built like Tor clients do, from the consensus weights of the day. Clients start in countries by the estimated Tor users, and the number of circuits follows the traffic relays reported (one circuit per second for each GB/s)."}
+                                placement={"left"}
+                                enterDelay={tooltipTimeDelay}
+                                describeChild
+                            >
+                                <FormControlLabel
+                                    control={<Switch checked={settings.showTrafficAnimation} onChange={changeSettings}
+                                                     disabled={reducedMotion}/>}
+                                    label={"Simulate traffic"}
+                                    name={nameOfSetting("showTrafficAnimation")}
+                                />
+                            </Tooltip>
+                            {TrafficAnimationIcon}
+                        </Box>
+                    </FormGroup>
+                    {settings.showTrafficAnimation && trafficAnimationBasis &&
                         <Tooltip
-                            title={"A simulation of how traffic could flow through Tor on the selected day, not real connections."}
+                            title={[
+                                trafficAnimationBasis.measuredTraffic
+                                    ? "Scaled by the traffic relays reported for this day."
+                                    : "Scaled by the observed bandwidth, because this day has no reported traffic.",
+                                trafficAnimationBasis.bandwidthWeights
+                                    ? "Relays are picked by consensus and bandwidth weights."
+                                    : "This day has no bandwidth weights, only consensus weights are used.",
+                                trafficAnimationBasis.userEstimates
+                                    ? "Clients start in countries by the estimated Tor users."
+                                    : "Without user estimates, clients start in countries with relays.",
+                            ].join(" ")}
                             placement={"left"}
                             enterDelay={tooltipTimeDelay}
-                            describeChild
                         >
-                            <FormControlLabel
-                                control={<Switch checked={settings.showTrafficAnimation} onChange={changeSettings}
-                                                 disabled={reducedMotion}/>}
-                                label={"Animate simulated traffic"}
-                                name={nameOfSetting("showTrafficAnimation")}
-                            />
-                        </Tooltip>
-                    </FormGroup>
-                    <Typography variant="body2" sx={{mt: 1}}>
-                        A simulation, not real connections: circuits are built like Tor clients do, from the consensus
-                        weights of the day. Clients start in countries by the estimated Tor users, and the number of
-                        circuits follows the traffic relays reported (one circuit per second for each GB/s).
-                    </Typography>
-                    {reducedMotion &&
-                        <Typography variant="body1" sx={{mt: 1}}>
-                            Off, because your device asks for reduced motion.
-                        </Typography>}
-                    {settings.showTrafficAnimation && trafficAnimationBasis &&
-                        <Typography variant="body1" sx={{mt: 1}}>
-                            {Math.round(trafficAnimationBasis.circuitsPerSecond)} circuits per second
-                            {trafficAnimationBasis.measuredTraffic ? " from reported traffic" : " from observed bandwidth (no traffic for this day)"}.
-                            {!trafficAnimationBasis.bandwidthWeights && " This day has no bandwidth weights, only consensus weights are used."}
-                            {!trafficAnimationBasis.userEstimates && " Without user estimates, clients start in countries with relays."}
-                        </Typography>}
+                            <Typography variant="body2" sx={{mt: 1}} tabIndex={0}>
+                                {Math.round(trafficAnimationBasis.circuitsPerSecond)} circuits per second
+                            </Typography>
+                        </Tooltip>}
                 </AccordionDetails>
             </Accordion>
             <Accordion elevation={elevation} defaultExpanded>
