@@ -82,6 +82,9 @@ class RelaySearchQueryTest :
             invalid { RelaySearchQuery.parse(nickname = "relay", limit = 101) } shouldContain "'limit'"
             invalid { RelaySearchQuery.parse(nickname = "relay", offset = -1) } shouldContain "'offset'"
             invalid { RelaySearchQuery.parse(nickname = "relay", limit = 50, offset = 951) } shouldContain "'offset'"
+            // offset + limit would overflow to a negative number
+            val hugeOffset = Int.MAX_VALUE - 1
+            invalid { RelaySearchQuery.parse(nickname = "relay", offset = hugeOffset) } shouldContain "'offset'"
         }
 
         "computes the upper bound of a fingerprint prefix" {
