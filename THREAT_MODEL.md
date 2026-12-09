@@ -154,7 +154,9 @@ Relay data is public by design, so confidentiality of relay data is not an asset
 - Ingestion: remote file names must not contain `/`, `\`, `.` or `..`, and target directories must resolve inside the
   download directory (real-path check). Downloads are written to a temp file and kept only if the size matches the
   index. Free-text descriptor fields (contact, platform, protocols) are truncated to 255 characters; family
-  entries are stored untruncated.
+  entries are stored untruncated. Traffic histories count only for intervals that end between 14 days before and 1 hour
+  after the descriptor was published, with at most 1 Tbit/s, so a relay can not add traffic to days far from its
+  descriptors or overflow a daily sum.
 - Tor Metrics import: one fixed configured URL (http(s) only, no redirects), connect and request timeouts, at most
   128 MB read per response, every line validated (strict date, `[a-z]{2}` country, bounded numbers, no future dates),
   bound parameters only. The API serves the stored rows for a validated `LocalDate`, cached per day with a bounded cache.
