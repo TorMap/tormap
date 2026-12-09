@@ -10,6 +10,7 @@ import {isOffline, offlineSnackbarKey, onceOnline, useOffline} from "../../util/
 import {readPermalink, writePermalink} from "../../util/permalink";
 import {clearDayRelays, DayRelays, loadDayRelays, loadedDayRelays} from "../../util/day-relays";
 import {dayRelaysAtom} from "../dialogs/relay/relay-details-atoms";
+import {DayComparisonLayer} from "../comparison/DayComparisonLayer";
 import {CachedDataChip} from "./CachedDataChip";
 import {CountryUsageLayer} from "./CountryUsageLayer";
 import {LeafletLayers} from "./LeafletLayers";
@@ -148,6 +149,7 @@ export const LeafletWorldMap: FunctionComponent<Props> = ({setIsLoading}) => {
                             setRefreshDayCount(prev => prev + 1)
                         }, [])}
                     />
+                    <DayComparisonLayer/>
                     {/* Offline, the tiles would only show what the browser still has cached, a patchwork */}
                     {offline
                         ? <OfflineBasemap/>

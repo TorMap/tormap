@@ -74,6 +74,7 @@ const bravo = makeRelay({fingerprint: fingerprintOf(22), nickname: "bravo", flag
 const charlie = makeRelay({fingerprint: fingerprintOf(23), nickname: "charlie"})
 
 const mockLocationWithThreeRelays = () => {
+    mockBackend.onGet("/v1/autonomous-systems/2024-01", [{number: 24940, name: "Hetzner Online GmbH"}])
     mockBackend.onGet(detailsPathPattern, ({match}) => {
         const n = parseInt(match![1], 16)
         const nickname = {21: "alpha", 22: "bravo", 23: "charlie"}[n]
@@ -106,7 +107,7 @@ describe.each([
         await expect.element(page.getByRole("link", {name: fingerprintOf(21)})).toBeVisible()
         await expect.element(page.getByRole("link", {name: "198.51.100.7"})).toBeVisible()
         await expect.element(page.getByRole("link", {name: "sibling (SIB1)"})).toBeVisible()
-        await expect.element(page.getByLabelText("Nickname or fingerprint")).not.toBeInTheDocument()
+        await expect.element(page.getByLabelText("Nickname, fingerprint, AS or country")).not.toBeInTheDocument()
         expect(mockBackend.requested.filter(request => !request.endsWith("/months"))).toEqual([`GET ${detailsPath(21)}`])
     })
 
@@ -163,7 +164,7 @@ describe.each([
         await open([alpha, bravo, charlie])
         await expect.element(page.getByRole("button", {name: "charlie"})).toBeVisible()
 
-        const search = page.getByLabelText("Nickname or fingerprint")
+        const search = page.getByLabelText("Nickname, fingerprint, AS or country")
         if (width < 1200) {
             // On small screens the search lives in the list view, which is the first thing shown
             await expect.element(search).toBeVisible()
@@ -180,7 +181,7 @@ describe.each([
         await expect.element(page.getByRole("button", {name: "charlie"})).toBeVisible()
         await expect.element(page.getByRole("button", {name: /on map/})).not.toBeInTheDocument()
 
-        await page.getByLabelText("Nickname or fingerprint").fill("a")
+        await page.getByLabelText("Nickname, fingerprint, AS or country").fill("a")
         await expect.element(page.getByRole("button", {name: "charlie"})).toBeVisible()
         await page.getByRole("button", {name: "Show 3 results on map"}).click()
 
@@ -189,10 +190,33 @@ describe.each([
             .toHaveTextContent(JSON.stringify({search: "a", fingerprints: [21, 22, 23].map(fingerprintOf)}))
     })
 
+    it("finds relays by fingerprint prefix, autonomous system and country and shows what matched", async () => {
+        mockLocationWithThreeRelays()
+        const hetzner = makeRelay({fingerprint: fingerprintOf(24), nickname: "delta", asNumber: 24940, country: "FI"})
+        const swiss = makeRelay({fingerprint: "ABCDEF".padEnd(40, "0"), nickname: "echo", country: "CH"})
+        await open([alpha, bravo, charlie, hetzner, swiss])
+        const search = page.getByLabelText("Nickname, fingerprint, AS or country")
+        if (width < 1200) await expect.element(search).toBeVisible()
+
+        await search.fill("hetzner")
+        await expect.element(page.getByText("Autonomous system: AS24940 Hetzner Online GmbH")).toBeVisible()
+        await expect.element(page.getByRole("button", {name: /alpha/})).not.toBeInTheDocument()
+
+        await search.fill("as24940")
+        await expect.element(page.getByText("Autonomous system: AS24940 Hetzner Online GmbH")).toBeVisible()
+
+        await search.fill("switz")
+        await expect.element(page.getByText("Country: Switzerland")).toBeVisible()
+        await expect.element(page.getByRole("button", {name: /delta/})).not.toBeInTheDocument()
+
+        await search.fill("abcd")
+        await expect.element(page.getByText(`Fingerprint: ${"ABCDEF".padEnd(40, "0")}`)).toBeVisible()
+    })
+
     it("shows a message when nothing matches the search", async () => {
         mockLocationWithThreeRelays()
         await open([alpha, bravo, charlie])
-        await page.getByLabelText("Nickname or fingerprint").fill("zzz")
+        await page.getByLabelText("Nickname, fingerprint, AS or country").fill("zzz")
 
         await expect.element(page.getByText("No results found")).toBeVisible()
         await expect.element(page.getByRole("button", {name: /on map/})).not.toBeInTheDocument()

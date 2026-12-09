@@ -27,6 +27,11 @@ describe("parsePermalink", () => {
         expect(parsePermalink("#lng=10&zoom=4")).toEqual({zoom: 4})
     })
 
+    it("parses the second day of a comparison and drops an invalid one", () => {
+        expect(parsePermalink("#day=2024-05-01&compare=2024-04-01")).toEqual({day: "2024-05-01", compare: "2024-04-01"})
+        expect(parsePermalink("#day=2024-05-01&compare=2024-02-31x")).toEqual({day: "2024-05-01"})
+    })
+
     it("rounds the zoom to an integer", () => {
         expect(parsePermalink("#zoom=3.6")).toEqual({zoom: 4})
     })
@@ -34,12 +39,13 @@ describe("parsePermalink", () => {
 
 describe("formatPermalink", () => {
     it("round trips through parsePermalink", () => {
-        const permalink = {lat: 30.123, lng: -5.5, zoom: 6, day: "2023-01-31"}
+        const permalink = {lat: 30.123, lng: -5.5, zoom: 6, day: "2023-01-31", compare: "2022-01-31"}
         expect(parsePermalink(formatPermalink(permalink))).toEqual(permalink)
     })
 
     it("omits unset values", () => {
         expect(formatPermalink({day: "2023-01-31"})).toBe("day=2023-01-31")
         expect(formatPermalink({})).toBe("")
+        expect(formatPermalink({day: "2023-01-31", compare: undefined})).toBe("day=2023-01-31")
     })
 })

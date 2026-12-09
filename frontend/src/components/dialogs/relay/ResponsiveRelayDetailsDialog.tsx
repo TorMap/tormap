@@ -7,11 +7,12 @@ import {FunctionComponent, useEffect, useMemo, useState} from "react";
 
 import {useSnackbar} from "../../../context/snackbar-context";
 import {useDate} from "../../../context/date-context";
-import {RelayDetailsDto, RelayLocationDto} from "../../../dto/relay";
+import {AutonomousSystemDto, RelayDetailsDto, RelayLocationDto} from "../../../dto/relay";
 import {RelayDetailsMatch, RelayIdentifierMatch} from "../../../types/relay";
 import {SnackbarMessage} from "../../../types/ui";
 import {getRelayType} from "../../../util/aggregate-relays";
 import {monthOfDay, relayDetailsPath} from "../../../util/api-v1";
+import {matchRelay, parseRelaySearch, searchesAutonomousSystemNames} from "../../../util/relay-search";
 import {backend, nameOfFactory} from "../../../util/util";
 import {RelayDetailsDialogLarge} from "./RelayDetailsDialogLarge";
 import {RelayDetailsDialogSmall} from "./RelayDetailsDialogSmall";
@@ -95,15 +96,38 @@ export const ResponsiveRelayDetailsDialog: FunctionComponent = () => {
         [nameOfRelayMatch, relayIdentifierMatches, orderRelaysBy]
     )
 
+    const relaySearch = useMemo(() => parseRelaySearch(searchRelaysBy), [searchRelaysBy])
+
+    // The names of the autonomous systems are only loaded once a search may match one, and once per month
+    const [autonomousSystemNames, setAutonomousSystemNames] =
+        useState<{ month: string, names?: ReadonlyMap<number, string> }>()
+    const needsAutonomousSystemNames = !!month && relayIdentifierMatches.length > 0 &&
+        searchesAutonomousSystemNames(relaySearch) && autonomousSystemNames?.month !== month
+    useEffect(() => {
+        if (!needsAutonomousSystemNames || !month) return undefined
+        let isCancelled = false
+        const done = (names?: ReadonlyMap<number, string>) => {
+            if (!isCancelled) setAutonomousSystemNames({month, names})
+        }
+        backend.get<AutonomousSystemDto[]>(`/v1/autonomous-systems/${month}`).then(response => {
+            // A proxy may answer 200 with something else than the expected list
+            done(Array.isArray(response.data) ? new Map(response.data.flatMap(autonomousSystem =>
+                autonomousSystem.name ? [[autonomousSystem.number, autonomousSystem.name] as const] : []
+            )) : undefined)
+        }).catch(() => done())
+        return () => {
+            isCancelled = true
+        }
+    }, [needsAutonomousSystemNames, month])
+    const namesOfMonth = autonomousSystemNames?.month === month ? autonomousSystemNames?.names : undefined
+
     const searchedRelayIdentifierMatches = useMemo(
-        () => {
-            const searchLowerCase = searchRelaysBy.toLowerCase()
-            return orderedRelayIdentifierMatches.filter(relay =>
-                relay.nickname.toLowerCase().includes(searchLowerCase) ||
-                relay.fingerprint.toLowerCase() == searchLowerCase
-            )
-        },
-        [orderedRelayIdentifierMatches, searchRelaysBy]
+        () => orderedRelayIdentifierMatches.flatMap(relay => {
+            const match = matchRelay(relay, relaySearch, namesOfMonth)
+            if (!match) return []
+            return [match.field === "nickname" ? relay : {...relay, searchMatch: match}]
+        }),
+        [orderedRelayIdentifierMatches, relaySearch, namesOfMonth]
     )
 
     // Select the relay if the search narrowed the list down to a single one

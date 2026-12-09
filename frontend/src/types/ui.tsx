@@ -15,6 +15,7 @@ export enum SnackbarMessage {
     HistoricDataProcessing = "Older days are still being imported.",
     CountryUsageUnavailable = "The estimated number of users per country is currently not available.",
     CountryBordersFailed = "Could not load the country borders. Please try again.",
+    ComparisonFailed = "Could not load the day to compare with. Please try again.",
 }
 
 export const FullHeightDialog = styled(Dialog)(() => ({
