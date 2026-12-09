@@ -41,8 +41,8 @@ class RelayDetailsIndexUsageTest(private val dataSource: DataSource) :
             plan shouldNotContain "Seq Scan"
         }
 
-        // The relay history (/v1/relays/{fingerprint}/months) has no month. Postgres 18 skips through the months of the index.
-        "the lookup by fingerprint alone uses the unique index" {
+        // The relay history (/v1/relays/{fingerprint}/months) has no month. It uses the fingerprint index (V7).
+        "the lookup by fingerprint alone uses an index" {
             val plan = planOf("SELECT month FROM relay_details WHERE fingerprint = ?", "A".repeat(40))
             plan shouldContain "Index"
             plan shouldNotContain "Seq Scan"
