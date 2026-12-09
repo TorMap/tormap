@@ -14,12 +14,13 @@ class CountryStatisticsService {
     private val logger = logger()
 
     private val indicators: WorldBankIndicators = run {
-        var invalidLines = 0
         val stream = requireNotNull(javaClass.getResourceAsStream(RESOURCE)) { "Missing resource $RESOURCE" }
         val indicators = stream.bufferedReader().useLines { lines ->
-            WorldBankIndicators.parse(lines) { invalidLines++ }
+            WorldBankIndicators.parse(lines)
         }
-        if (invalidLines > 0) logger.warn("Skipped {} invalid lines of {}", invalidLines, RESOURCE)
+        if (indicators.invalidLineCount > 0) {
+            logger.warn("Skipped {} invalid lines of {}", indicators.invalidLineCount, RESOURCE)
+        }
         logger.info("Loaded population and internet users of {} countries", indicators.countryCount)
         indicators
     }

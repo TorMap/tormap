@@ -43,10 +43,10 @@ class WorldBankIndicatorsTest :
 
         "counts the countries with at least one value" {
             indicators.countryCount shouldBe 3
+            indicators.invalidLineCount shouldBe 0
         }
 
         "skips invalid lines and values" {
-            var invalid = 0
             val parsed = WorldBankIndicators.parse(
                 sequenceOf(
                     "country,year,population,internet_users_percent",
@@ -63,8 +63,8 @@ class WorldBankIndicatorsTest :
                     "DE,2022,83797985,91.63,1",
                     "AT,2022,9041851,94.3",
                 ),
-            ) { invalid++ }
-            invalid shouldBe 10
+            )
+            parsed.invalidLineCount shouldBe 10
             describe(parsed, 2022) shouldBe listOf("AT 9041851/2022 94.3/2022")
         }
     })

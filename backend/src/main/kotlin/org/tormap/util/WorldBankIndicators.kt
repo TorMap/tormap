@@ -13,6 +13,8 @@ import java.util.TreeMap
 class WorldBankIndicators private constructor(
     private val populations: Map<String, TreeMap<Int, Long>>,
     private val internetUsersPercents: Map<String, TreeMap<Int, Double>>,
+    /** The number of lines that were neither the header nor a valid row, and so were skipped */
+    val invalidLineCount: Int,
 ) {
     /** The number of countries with at least one value */
     val countryCount: Int get() = (populations.keys + internetUsersPercents.keys).size
@@ -43,10 +45,10 @@ class WorldBankIndicators private constructor(
         private const val MAX_POPULATION = 10_000_000_000L
 
         /**
-         * Parses the CSV lines, including the header
-         * @param onInvalidLine called for every line that is neither the header nor a valid row
+         * Parses the CSV lines, including the header. Invalid lines are skipped and counted in [invalidLineCount].
          */
-        fun parse(lines: Sequence<String>, onInvalidLine: () -> Unit = {}): WorldBankIndicators {
+        fun parse(lines: Sequence<String>): WorldBankIndicators {
+            var invalidLines = 0
             val populations = mutableMapOf<String, TreeMap<Int, Long>>()
             val internetUsersPercents = mutableMapOf<String, TreeMap<Int, Double>>()
             lines.filter { it.isNotBlank() && !it.startsWith("country,") }.forEach { line ->
@@ -63,13 +65,13 @@ class WorldBankIndicators private constructor(
                     (columns[2].isEmpty() || (population != null && population in 1..MAX_POPULATION)) &&
                     (columns[3].isEmpty() || (internetUsers != null && internetUsers in 0.0..100.0))
                 if (!valid) {
-                    onInvalidLine()
+                    invalidLines++
                     return@forEach
                 }
                 population?.let { populations.getOrPut(country) { TreeMap() }[year] = it }
                 internetUsers?.let { internetUsersPercents.getOrPut(country) { TreeMap() }[year] = it }
             }
-            return WorldBankIndicators(populations, internetUsersPercents)
+            return WorldBankIndicators(populations, internetUsersPercents, invalidLines)
         }
     }
 }
