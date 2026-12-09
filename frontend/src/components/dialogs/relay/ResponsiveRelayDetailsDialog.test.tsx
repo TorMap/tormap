@@ -5,9 +5,9 @@ import {page} from "vitest/browser";
 
 import {useDate} from "../../../context/date-context";
 import {useSettings} from "../../../context/settings-context";
-import {RelayLocationDto} from "../../../dto/relay";
+import {RelayLocationDto, RelaySearchResultDto} from "../../../dto/relay";
 import {fingerprintOf, makeRelay, makeRelayDetails, makeRelayIdentifier, makeSettings} from "../../../test/fixtures";
-import {mockBackend, networkError} from "../../../test/mock-backend";
+import {mockBackend, networkError, reply} from "../../../test/mock-backend";
 import {renderWithProviders} from "../../../test/render";
 import {RelayFlag, RelayType} from "../../../types/relay";
 import {SnackbarMessage} from "../../../types/ui";
@@ -407,5 +407,121 @@ describe("Months of a relay", () => {
 
         await expect.element(page.getByRole("heading", {name: "Relay's nickname"})).toHaveTextContent("alpha")
         await expect.element(page.getByText(/Seen in/)).not.toBeInTheDocument()
+    })
+})
+
+describe("Search all dates", () => {
+    const availableDays = ["2023-05-20", "2024-01-02", "2024-03-01", "2024-03-09"]
+    const delta = fingerprintOf(30)
+    const result = (overrides: Partial<RelaySearchResultDto> = {}): RelaySearchResultDto => ({
+        fingerprint: delta,
+        nickname: "delta",
+        address: "198.51.100.4",
+        autonomousSystemNumber: 24940,
+        autonomousSystemName: "Hetzner Online GmbH",
+        firstMonth: "2023-05",
+        lastMonth: "2024-03",
+        day: "2024-03-09",
+        months: ["2023-05", "2024-03"],
+        ...overrides,
+    })
+
+    /**
+     * Opens the relay list of 2024-01-02 and loads the relays of each newly selected day, in which delta is the only one
+     */
+    const SearchHarness = () => {
+        const setRelays = useSetAtom(relaysForDetailsDialogAtom)
+        const setShow = useSetAtom(showRelayDetailsDialogAtom)
+        const setDayRelays = useSetAtom(dayRelaysAtom)
+        const {selectedDate, setSelectedDate, setAvailableDays} = useDate()
+        useEffect(() => {
+            setAvailableDays(availableDays)
+            setSelectedDate(day)
+            setRelays([alpha, bravo, charlie])
+            setShow(true)
+        }, [setAvailableDays, setRelays, setSelectedDate, setShow])
+        useEffect(() => {
+            if (!selectedDate || selectedDate === day) return
+            const relays = selectedDate === "2024-03-09" ?
+                [makeRelay({fingerprint: delta, nickname: `delta on ${selectedDate}`})] : []
+            setDayRelays({day: selectedDate, relays})
+        }, [selectedDate, setDayRelays])
+        return (
+            <>
+                <ResponsiveRelayDetailsDialog/>
+                <output aria-label="selected day">{selectedDate}</output>
+            </>
+        )
+    }
+
+    const selectedDay = () => document.querySelector('output[aria-label="selected day"]')?.textContent
+    const searchPath = /^\/v1\/search\/relays\?(.*)$/
+
+    const openSearch = async (term: string) => {
+        await page.viewport(1400, 900)
+        mockLocationWithThreeRelays()
+        mockBackend.onGet(/^\/v1\/autonomous-systems\/\d{4}-\d{2}$/, [])
+        mockBackend.onGet(/^\/v1\/relays\/[0-9A-F]{40}\/months$/, [])
+        mockBackend.onGet(/^\/v1\/relays\/([0-9A-F]{40})\?month=(\d{4}-\d{2})$/, ({match}) =>
+            makeRelayDetails({fingerprint: match![1], nickname: "delta", month: match![2]}))
+        await renderWithProviders(<SearchHarness/>)
+        await page.getByLabelText("Nickname, fingerprint, AS or country").fill(term)
+        await page.getByRole("button", {name: "Search all dates"}).click()
+    }
+
+    it("finds a relay that is not on the map today and jumps to the latest day it was seen", async () => {
+        const queries: string[] = []
+        mockBackend.onGet(searchPath, ({match}) => {
+            queries.push(match![1])
+            return {relays: [result()], offset: 0, limit: 50, hasMore: false}
+        })
+        await openSearch("delta")
+
+        const dialog = page.getByRole("dialog", {name: /^Search all dates/})
+        await expect.element(dialog.getByText("Seen 2023-05 to 2024-03 (2 months), shows 2024-03-09")).toBeVisible()
+        await expect.element(dialog.getByText("198.51.100.4 · AS24940 Hetzner Online GmbH")).toBeVisible()
+        expect(queries).toEqual(["nickname=*delta*&limit=50&offset=0"])
+
+        await dialog.getByRole("button", {name: /delta/}).click()
+
+        await expect.poll(selectedDay).toBe("2024-03-09")
+        await expect.element(page.getByRole("dialog", {name: /^Search all dates/})).not.toBeInTheDocument()
+        await expect.element(page.getByRole("heading", {name: "Relay's nickname"})).toHaveTextContent("delta on 2024-03-09")
+    })
+
+    it("guesses the kind of search, can change it and loads more relays", async () => {
+        const queries: string[] = []
+        mockBackend.onGet(searchPath, ({match}) => {
+            queries.push(match![1])
+            const offset = Number(new URLSearchParams(match![1]).get("offset"))
+            return offset === 0 ?
+                {relays: [result()], offset, limit: 50, hasMore: true} :
+                {
+                    relays: [result({
+                        fingerprint: fingerprintOf(31), nickname: "echo", day: "2023-05-02", months: ["2023-05"],
+                        firstMonth: "2023-05", lastMonth: "2023-05",
+                    })], offset, limit: 50, hasMore: false,
+                }
+        })
+        await openSearch("192.0.2.")
+
+        const dialog = page.getByRole("dialog", {name: /^Search all dates/})
+        await expect.element(dialog.getByRole("button", {name: /delta/})).toBeVisible()
+        expect(queries).toEqual(["address=192.0.2.&limit=50&offset=0"])
+
+        await dialog.getByRole("button", {name: "Show more relays"}).click()
+        // The descriptor day has no map data, so the latest day of that month is shown
+        await expect.element(dialog.getByText("Seen 2023-05 (1 month), shows 2023-05-20")).toBeVisible()
+        await expect.element(dialog.getByRole("button", {name: "Show more relays"})).not.toBeInTheDocument()
+        expect(queries.at(-1)).toBe("address=192.0.2.&limit=50&offset=1")
+    })
+
+    it("shows why the server rejected a search", async () => {
+        mockBackend.onGet(searchPath, () => reply(400, {status: 400, message: "The fingerprint must be 4 to 40 hexadecimal characters."}))
+        await openSearch("abc")
+        const dialog = page.getByRole("dialog", {name: /^Search all dates/})
+        await dialog.getByRole("combobox", {name: "Search by"}).click()
+        await page.getByRole("option", {name: "Fingerprint"}).click()
+        await expect.element(dialog.getByText("The fingerprint must be 4 to 40 hexadecimal characters.")).toBeVisible()
     })
 })

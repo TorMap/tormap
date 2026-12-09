@@ -131,6 +131,35 @@ export interface RelayMonthDto {
     familyId?: number | null
 }
 
+/**
+ * A relay found by a search across all months (`/v1/search/relays`). The months are those in which the relay matched,
+ * the other fields are from the latest of them.
+ */
+export interface RelaySearchResultDto {
+    fingerprint: string
+    nickname: string
+    address: string
+    autonomousSystemNumber?: number | null
+    autonomousSystemName?: string | null
+    firstMonth: string
+    lastMonth: string
+    /**
+     * The day of the relay's latest server descriptor in the last month
+     */
+    day: string
+    months: string[]
+}
+
+/**
+ * A page of a relay search across all months (`/v1/search/relays`)
+ */
+export interface RelaySearchPageDto {
+    relays: RelaySearchResultDto[]
+    offset: number
+    limit: number
+    hasMore: boolean
+}
+
 export interface RelayIdentifierDto {
     fingerprint: string
     nickname: string
