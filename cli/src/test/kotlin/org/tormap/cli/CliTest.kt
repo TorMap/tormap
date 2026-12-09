@@ -188,6 +188,34 @@ class CliTest :
             )
             api.run("usage", format = "csv").stdout.lines().drop(1).first() shouldBe "us,900,800,1000,90"
             api.run("usage", "-c", "DE", format = "csv").stdout.lines().drop(1).first() shouldBe "de,200,,,90"
+
+            api.route(
+                "/v1/events",
+                """[
+                 {"id":"cn","title":"China blocks relays","from":"2009-09-24","to":"2009-09-25","countries":["CN"],"links":["https://example.com/cn"],"source":{"name":"TorMap","url":"https://github.com/","license":null,"licenseUrl":null}},
+                 {"id":"all","title":"Sybil relays removed","from":"2014-12-26","to":"2014-12-28","countries":[],"links":["https://example.com/all"],"source":{"name":"Tor Metrics timeline","url":"https://metrics.torproject.org/news.html","license":"CC BY 3.0 US","licenseUrl":null}},
+                 {"id":"ir","title":"Iran, ongoing","from":"2021-01-01","to":null,"countries":["IR"],"links":["https://example.com/ir"],"source":{"name":"TorMap","url":"https://github.com/","license":null,"licenseUrl":null}}
+                ]""",
+            )
+            api.run("events", "--day", "2014-12-27", format = "csv").stdout.lines().drop(1).first() shouldBe
+                "all,2014-12-26,2014-12-28,,Sybil relays removed,https://example.com/all,Tor Metrics timeline"
+            api.run("events", "--from", "2025-01-01", format = "csv").stdout.lines().drop(1).first() shouldStartWith
+                "ir,"
+            api.run("events", "-c", "cn", format = "csv").stdout.lines().drop(1).filter { it.isNotEmpty() }
+                .map { it.substringBefore(',') } shouldBe listOf("cn", "all")
+            api.run("events", "--day", "2000-01-01").exitCode shouldBe ExitCode.NOT_FOUND
+            api.run("events").stdout shouldContain "\"licenseUrl\""
+        }
+
+        "events skips malformed countries instead of crashing" {
+            api.route(
+                "/v1/events",
+                """[{"id":"odd","title":"Odd","from":"2020-01-01","to":"2020-01-02","countries":[{"x":1},["CN"],"CN"],"links":[],"source":{"name":"TorMap"}}]""",
+            )
+            api.run("events", "-c", "CN", format = "csv").let {
+                it.exitCode shouldBe ExitCode.OK
+                it.stdout.lines()[1] shouldStartWith "odd,"
+            }
         }
 
         "usage without a day uses the latest day that has estimates" {
@@ -285,6 +313,74 @@ class CliTest :
             }
             api.run("relay", FP_A, "--history").exitCode shouldBe ExitCode.NOT_FOUND
             api.run("relay", FP_B, "--history", "--month", "2024-03").exitCode shouldBe ExitCode.USAGE
+        }
+
+        "search finds relays across all months and pages through the results" {
+            fun result(fingerprint: String, nickname: String) =
+                """{"fingerprint":"$fingerprint","nickname":"$nickname","address":"192.0.2.1","autonomousSystemNumber":24940,
+                "autonomousSystemName":"Hetzner","firstMonth":"2023-01","lastMonth":"2024-03","day":"2024-03-05",
+                "months":["2023-01","2024-03"]}"""
+            val firstPage = List(100) { result(FP_A, "alpha$it") }.joinToString(",")
+            api.route(
+                "/v1/search/relays?nickname=alpha*&as=24940&from=2023-01&limit=100&offset=0",
+                """{"relays":[$firstPage],"offset":0,"limit":100,"hasMore":true}""",
+            )
+            api.route(
+                "/v1/search/relays?nickname=alpha*&as=24940&from=2023-01&limit=2&offset=100",
+                """{"relays":[${result(
+                    FP_B,
+                    "beta",
+                )},${result(FP_C, "gamma")}],"offset":100,"limit":2,"hasMore":true}""",
+            )
+            api.run("search", "-n", "alpha*", "--as", "24940", "--from", "2023-01", "--limit", "102").let {
+                it.exitCode shouldBe ExitCode.OK
+                fingerprints(it.stdout).takeLast(3) shouldContainExactly listOf(FP_A, FP_B, FP_C)
+                fingerprints(it.stdout).size shouldBe 102
+                it.stderr shouldContain "Only the first 102 relays"
+            }
+            api.run(
+                "search", "-n", "alpha*", "--as", "24940", "--from", "2023-01", "--limit", "102", format = "csv",
+            ).stdout.lines()[1] shouldBe
+                "$FP_A,alpha0,192.0.2.1,24940,Hetzner,2023-01,2024-03,2024-03-05,2023-01 2024-03"
+        }
+
+        "search pages of 100 until the server has no more" {
+            api.route(
+                "/v1/search/relays?fingerprint=AAAA&limit=100&offset=0",
+                """{"relays":[{"fingerprint":"$FP_A","nickname":"alpha","months":["2024-03"]}],"offset":0,"limit":100,
+                "hasMore":false}""",
+            )
+            api.run("search", "--fingerprint", "\$AAAA").let {
+                it.exitCode shouldBe ExitCode.OK
+                it.stderr shouldBe ""
+            }
+            api.requests shouldContainExactly listOf("/v1/search/relays?fingerprint=AAAA&limit=100&offset=0")
+        }
+
+        "search without results exits with 3, a malformed search shows the server's reason" {
+            api.route(
+                "/v1/search/relays?address=192.0.2.&limit=100&offset=0",
+                """{"relays":[],"offset":0,"limit":100,"hasMore":false}""",
+            )
+            api.run("search", "--address", "192.0.2.").exitCode shouldBe ExitCode.NOT_FOUND
+            api.route(
+                "/v1/search/relays?nickname=ab*&limit=100&offset=0",
+                """{"status":400,"message":"A nickname with wildcards needs at least 3 letters or digits in a row."}""",
+                status = 400,
+            )
+            api.run("search", "-n", "ab*").let {
+                it.exitCode shouldBe ExitCode.ERROR
+                it.stderr shouldContain "3 letters or digits in a row"
+            }
+        }
+
+        "search needs a criterion and checks months and limits before any request" {
+            api.run("search").exitCode shouldBe ExitCode.USAGE
+            api.run("search", "--from", "2024-01").exitCode shouldBe ExitCode.USAGE
+            api.run("search", "-n", "x", "--from", "2024-1").exitCode shouldBe ExitCode.USAGE
+            api.run("search", "-n", "x", "--from", "2024-02", "--to", "2024-01").exitCode shouldBe ExitCode.USAGE
+            api.run("search", "-n", "x", "--limit", "1001").exitCode shouldBe ExitCode.USAGE
+            api.requests shouldBe emptyList()
         }
 
         "shell completion scripts" {

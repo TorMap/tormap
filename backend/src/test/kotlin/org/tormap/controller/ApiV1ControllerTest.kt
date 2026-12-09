@@ -3,9 +3,13 @@ package org.tormap.controller
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.greaterThan
+import org.hamcrest.Matchers.lessThanOrEqualTo
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.cache.CacheManager
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -16,10 +20,13 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.tormap.config.CacheConfig
 import org.tormap.database.entity.TorRelayFlag
+import org.tormap.database.repository.ConsensusBandwidthWeightsRepository
 import org.tormap.database.repository.RelayDetailsRepositoryImpl
 import org.tormap.database.repository.RelayLocationRepositoryImpl
+import org.tormap.database.repository.RelayTrafficRepository
 import org.tormap.mockRelayDetails
 import org.tormap.mockRelayLocation
+import org.tormap.util.DailyRelayTraffic
 import java.time.LocalDate
 
 @SpringBootTest
@@ -30,6 +37,9 @@ class ApiV1ControllerTest(
     private val relayLocationRepository: RelayLocationRepositoryImpl,
     private val relayDetailsRepository: RelayDetailsRepositoryImpl,
     private val cacheManager: CacheManager,
+    private val consensusBandwidthWeightsRepository: ConsensusBandwidthWeightsRepository,
+    private val relayTrafficRepository: RelayTrafficRepository,
+    private val jdbcTemplate: JdbcTemplate,
 ) : StringSpec({
     val day = LocalDate.of(2024, 3, 5)
     val fingerprintA = "A".repeat(40)
@@ -37,12 +47,15 @@ class ApiV1ControllerTest(
     beforeEach {
         relayLocationRepository.deleteAll()
         relayDetailsRepository.deleteAll()
+        jdbcTemplate.update("DELETE FROM relay_traffic")
+        jdbcTemplate.update("DELETE FROM consensus_bandwidth_weights")
         listOf(
             CacheConfig.RELAY_LOCATION_DISTINCT_DAYS,
             CacheConfig.RELAY_DAILY_COUNTS,
             CacheConfig.API_V1_RELAYS_PER_DAY,
             CacheConfig.AUTONOMOUS_SYSTEMS_PER_MONTH,
             CacheConfig.API_V1_FAMILIES_PER_MONTH,
+            CacheConfig.API_V1_TRAFFIC_PER_DAY,
         ).forEach { cacheManager.getCache(it)?.clear() }
     }
 
@@ -86,6 +99,55 @@ class ApiV1ControllerTest(
             .andExpect(jsonPath("$[0].consensusWeight").value(42))
             .andExpect(jsonPath("$[0].autonomousSystemNumber").value(24940))
             .andExpect(jsonPath("$[0].familyId").value(7))
+            .andExpect(jsonPath("$[0].bandwidthObserved").value(60223))
+    }
+
+    "relays without server descriptor in the month have no observed bandwidth" {
+        relayLocationRepository.save(mockRelayLocation(day, 'B'))
+        mockMvc.perform(get("/v1/days/2024-03-05/relays"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].bandwidthObserved").isEmpty)
+    }
+
+    "returns the bandwidth weights of a day" {
+        consensusBandwidthWeightsRepository.insertIfAbsent(day, mapOf("Wgg" to 5869, "Wmm" to 10000))
+        mockMvc.perform(get("/v1/days/2024-03-05/bandwidth-weights"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.day").value("2024-03-05"))
+            .andExpect(jsonPath("$.scale").value(10000))
+            .andExpect(jsonPath("$.weights.Wgg").value(5869))
+            .andExpect(jsonPath("$.weights.Wmm").value(10000))
+        mockMvc.perform(get("/v1/days/2024-03-04/bandwidth-weights")).andExpect(status().isNotFound)
+        mockMvc.perform(get("/v1/days/2024-3-4/bandwidth-weights")).andExpect(status().isBadRequest)
+    }
+
+    "returns the traffic of a day and of a relay" {
+        saveRelayA()
+        relayTrafficRepository.upsertAll(
+            listOf(
+                DailyRelayTraffic(day, fingerprintA, 10, 20),
+                DailyRelayTraffic(day.plusDays(1), fingerprintA, 11, 21),
+                DailyRelayTraffic(day.plusMonths(1), fingerprintA, 12, 22),
+            ),
+        )
+        mockMvc.perform(get("/v1/days/2024-03-05/traffic"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].fingerprint").value(fingerprintA))
+            .andExpect(jsonPath("$[0].readBytes").value(10))
+            .andExpect(jsonPath("$[0].writtenBytes").value(20))
+        // Without a month, the latest month with relays (2024-03)
+        mockMvc.perform(get("/v1/relays/${fingerprintA.lowercase()}/traffic"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[1].day").value("2024-03-06"))
+            .andExpect(jsonPath("$[1].writtenBytes").value(21))
+        mockMvc.perform(get("/v1/relays/$fingerprintA/traffic?month=2024-04"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.length()").value(1))
+        mockMvc.perform(get("/v1/relays/abc/traffic")).andExpect(status().isBadRequest)
+        mockMvc.perform(get("/v1/relays/$fingerprintA/traffic?month=2024-4")).andExpect(status().isBadRequest)
+        mockMvc.perform(get("/v1/days/x/traffic")).andExpect(status().isBadRequest)
     }
 
     "days without relays are not cached" {
@@ -282,18 +344,56 @@ class ApiV1ControllerTest(
             .andExpect(jsonPath("$.length()").value(0))
     }
 
-    listOf("abc", "2024-13-01", "2024-02-30", "2024-5-1", "+0002024-05-01").forEach { day ->
+    "country statistics of a day have the population and internet users of that year or earlier" {
+        mockMvc.perform(get("/v1/country-statistics/2024-03-05"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.length()").value(greaterThan(150)))
+            .andExpect(jsonPath("$[?(@.country == 'DE')].population").value(contains(greaterThan(70_000_000))))
+            .andExpect(jsonPath("$[?(@.country == 'DE')].populationYear").value(contains(lessThanOrEqualTo(2024))))
+            .andExpect(jsonPath("$[?(@.country == 'DE')].internetUsersPercent").value(contains(greaterThan(50.0))))
+        mockMvc.perform(get("/v1/country-statistics/2007-10-27"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[?(@.country == 'DE')].populationYear").value(contains(2007)))
+    }
+
+    "lists the bundled events with their source until the first download" {
+        val china = "$[?(@.id == '2009-09-china-blocks-public-relays')]"
+        mockMvc.perform(get("/v1/events"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$china.from").value("2009-09-24"))
+            .andExpect(jsonPath("$china.to").value("2009-09-25"))
+            .andExpect(jsonPath("$china.countries[0]").value("CN"))
+            .andExpect(jsonPath("$china.links[0]").value("https://blog.torproject.org/tor-partially-blocked-china/"))
+            .andExpect(jsonPath("$china.source.name").value("TorMap"))
+    }
+
+    // Years outside 1000..9999 parse and print canonically, but PostgreSQL can not store all of them
+    listOf(
+        "abc",
+        "2024-13-01",
+        "2024-02-30",
+        "2024-5-1",
+        "+0002024-05-01",
+        "-5000-01-01",
+        "+999999999-12-31",
+    ).forEach { day ->
         "a malformed day '$day' is a bad request on every endpoint that takes a day" {
             mockMvc.perform(get("/v1/days/$day/relays")).andExpect(status().isBadRequest)
+            mockMvc.perform(get("/v1/days/$day/traffic")).andExpect(status().isBadRequest)
+            mockMvc.perform(get("/v1/days/$day/bandwidth-weights")).andExpect(status().isBadRequest)
             mockMvc.perform(get("/v1/country-usage/$day")).andExpect(status().isBadRequest)
+            mockMvc.perform(get("/v1/country-statistics/$day")).andExpect(status().isBadRequest)
             mockMvc.perform(get("/v1/statistics/daily-counts").param("from", day)).andExpect(status().isBadRequest)
         }
     }
 
-    listOf("abc", "2024-13", "2024-5", "+002024-05").forEach { month ->
+    listOf("abc", "2024-13", "2024-5", "+002024-05", "-5000-01", "+999999999-12").forEach { month ->
         "a malformed month '$month' is a bad request" {
             mockMvc.perform(get("/v1/autonomous-systems/$month")).andExpect(status().isBadRequest)
             mockMvc.perform(get("/v1/relays/$fingerprintA").param("month", month)).andExpect(status().isBadRequest)
+            mockMvc.perform(get("/v1/relays/$fingerprintA/traffic").param("month", month))
+                .andExpect(status().isBadRequest)
+            mockMvc.perform(get("/v1/timeline/$month")).andExpect(status().isBadRequest)
         }
     }
 

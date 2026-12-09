@@ -15,9 +15,10 @@ map images it renders itself. There are no user accounts. The only privileged ro
 
 ```
 Browser ──HTTPS──> Frontend (static)            Tor Collector (HTTPS, index.json + tarballs),
-   │                                            Tor Metrics (HTTPS, one CSV)
+   │                                            Tor Metrics (HTTPS, one CSV, timeline Atom feed),
+   │                                            GitHub raw (HTTPS, curated event list)
    │                                                    │
-   └──HTTP(S) /relay/**, /v1/** ──> Backend (Spring Boot) <─────┘ scheduled pulls (hourly / 12h)
+   └──HTTP(S) /relay/**, /v1/** ──> Backend (Spring Boot) <─────┘ scheduled pulls (hourly / 12h / daily)
    Operator ── Basic auth ─> /actuator/**  │  ├──> PostgreSQL
                                            │  ├──> DNS resolver (PTR + forward lookups, per request)
                                            │  └──> New Relic OTLP (optional, outbound only: metrics, WARN/ERROR logs)
@@ -40,18 +41,19 @@ Relay data is public by design, so confidentiality of relay data is not an asset
 
 | # | Boundary                         | Input (attacker control)                                                                 | Main threats                                                   | Code |
 |---|----------------------------------|------------------------------------------------------------------------------------------|----------------------------------------------------------------|------|
-| 1 | Public API `/relay/**`, `/v1/**`, `/` | Path params `id`, `day`, `month`, `fingerprint`; query params `month`, `from`, `to` (v1); JSON arrays of IDs (≤ 50 000 / 5 000); headers (direct) | Memory/CPU/DB exhaustion, cache thrash, error leakage          | `adapter/controller/`, `config/AppConfig.kt`, `config/CacheConfig.kt` |
+| 1 | Public API `/relay/**`, `/v1/**`, `/` | Path params `id`, `day`, `month`, `fingerprint`; query params `month`, `from`, `to` and the relay search parameters (v1); JSON arrays of IDs (≤ 50 000 / 5 000); headers (direct) | Memory/CPU/DB exhaustion, cache thrash, error leakage          | `adapter/controller/`, `config/AppConfig.kt`, `config/CacheConfig.kt` |
 | 2 | HTTP Basic authentication        | `Authorization` header on `/actuator/**` (direct)                                         | Brute force, password-hashing CPU cost, cleartext creds without TLS | `config/SecurityConfig.kt` |
 | 3 | Admin plane `/actuator/**`       | Requests from whoever holds the admin password                                            | Info disclosure (log file, thread dumps, exchanges), cache eviction | `application.yml` `management.*` |
 | 4 | Reverse proxy headers            | `X-Forwarded-*` (direct if the backend port is exposed)                                   | Spoofed client IP/scheme/host in logs, redirects, exchanges    | `server.forward-headers-strategy`, `server.tomcat.remoteip.*` in `application.yml` |
-| 5 | Relay-published descriptor data  | Nickname, contact, platform, family entries, address (indirect: any relay operator)       | Parser edge cases, expensive family computation, stored XSS    | `service/Descriptor*`, `util/RelayFamilies.kt`, vendored `org.torproject.descriptor` |
-| 6 | Collector download                | `index.json` (`path`, file names, sizes, mtimes), tar/xz/bz2 archives (trusted, HTTPS)    | SSRF via index URLs, path traversal, decompression or disk bombs, hung downloads | `descriptor/index/*`, `impl/DescriptorReaderImpl.java` |
+| 5 | Relay-published descriptor data  | Nickname, contact, platform, family entries, address, traffic histories of extra-info descriptors (indirect: any relay operator) | Parser edge cases, expensive family computation, stored XSS, made-up traffic numbers | `service/Descriptor*`, `service/RelayTrafficImportService.kt`, `util/RelayFamilies.kt`, `util/DailyTraffic.kt`, vendored `org.torproject.descriptor` |
+| 6 | Collector download                | `index.json` (`path`, file names, sizes, mtimes), tar/xz/bz2 archives (trusted, HTTPS)    | SSRF via index URLs, path traversal, decompression or disk bombs, hung downloads | `descriptor/index/*`, `impl/DescriptorReaderImpl.java`, `service/RelayTrafficImportService.kt` |
 | 7 | DNS                               | PTR records and forward lookups for relay IPs (indirect: whoever controls the IP's reverse zone) | Slow lookups that tie up request threads, spoofed host names   | `service/ReverseDnsLookupService.kt` |
 | 8 | Frontend rendering                | API JSON (backend-controlled, relay-derived strings)                                     | XSS through HTML sinks (map tooltips/popups, raw HTML APIs)     | `frontend/src/util/layer-construction.ts`, `components/dialogs/relay/` |
 | 9 | Deployment configuration          | Env vars, Spring profile, compose port mappings (operator)                               | Exposed DB, Swagger on, no TLS, default credentials            | `docker-compose*.yml`, `application*.yml`, `build.gradle.kts` (Jib) |
 | 10| CI/CD and supply chain            | Dependencies, actions, Renovate PRs, AI agent instructions (developer / upstream)         | Malicious package, secret theft, prompt injection via changelogs | `.github/`, `renovate.json`, `frontend/.yarnrc.yml`, `AGENTS.md` |
 | 11| Tor Metrics CSV download         | `userstats-relay-country.csv` (HTTPS, trusted host, content untrusted): dates, country codes, numbers | Oversized or endless response, malformed or poisoned rows, redirect to another host | `service/CountryUsageService.kt`, `util/UserStatsCsvParser.kt`, `config/value/UsageStatisticsConfig.kt` |
 | 12| TorMap Lite `/lite/**`           | Query parameters (day, position, zoom, filters, layers, clicked map or timeline pixel, search text), relay/family/AS IDs, direct; relay-derived strings in HTML (indirect) | CPU exhaustion by rendering many distinct map images, XSS in server-rendered HTML, open redirects | `adapter/controller/LiteController.kt`, `lite/` |
+| 13| Relay events download        | `data/events.json` from the default branch (GitHub raw, changed by reviewed pull requests) and the Tor Metrics timeline Atom feed (HTTPS, trusted host, content untrusted): titles, dates, countries, links | XXE or entity expansion, oversized response, `javascript:` or other unsafe links shown to visitors, a broken list hiding all events | `service/RelayEventService.kt`, `util/RelayEventsParser.kt`, `util/TorMetricsNewsParser.kt`, `config/value/RelayEventsConfig.kt` |
 
 ## Assumptions
 
@@ -72,7 +74,9 @@ Relay data is public by design, so confidentiality of relay data is not an asset
 - The DB is reachable only by the backend. Anyone with DB write access fully controls API output.
 - New Relic (only with `NEW_RELIC_INGEST_KEY`) receives metrics and the WARN and ERROR log lines with their stack
   traces, which can contain request paths and relay data but no secrets (secrets are never logged). New Relic and
-  anyone with access to the account are trusted with them like with the log file.
+  anyone with access to the account are trusted with them like with the log file. Spring MVC's WARN line for each
+  rejected request (`DefaultHandlerExceptionResolver`) is not exported, so unauthenticated requests can't flood the
+  ingest quota with their own values.
 - Admin password holders are trusted. The actuator does not expose `env`, `heapdump`, `shutdown` or `configprops`.
 
 ## Existing controls
@@ -107,18 +111,24 @@ Relay data is public by design, so confidentiality of relay data is not an asset
   the number of distinct images stays bounded by the data. The heatmap and country usage settings are booleans. The
   timeline image (`/lite/timeline.png`) depends only on a day that has data and the map size. Images are cached (100 images, 1 hour), only days that have data are
   looked up, and at most half the CPU cores render at once (other requests wait up to 5 s, then get `503`).
-- Input validation: `@Size` limits on POST ID lists, typed `Long` path variables, strict `LocalDate.parse`. Request
+- Input validation: `@Size` limits on POST ID lists, typed `Long` path variables, strict day and month parsing
+  (`CanonicalDates`: canonical form only, four digit years from 1000 on, so no value reaches PostgreSQL outside its date
+  range and a request can not cause a server error with a stack trace in the log). Request
   bodies are limited to `app.http.request.max-body-bytes` (1 MiB, `RequestBodyLimitConfig`: `413` on a larger
   `Content-Length`, chunked bodies cut off at the same size). Jackson limits the document length to the same size and
   the token count to 60 000 (`spring.jackson.factory.constraints.read.*`), so oversized ID lists fail before they are
   fully deserialized.
-- Persistence uses Spring Data derived queries and bound parameters only, no string-built SQL/JPQL. Flyway migrations
-  with `ddl-auto: validate`.
+- Persistence uses Spring Data derived queries and bound parameters only, no string-built SQL/JPQL. The relay search
+  (`RelaySearchRepository`) joins constant conditions and binds every value. Flyway migrations with `ddl-auto: validate`.
 - API v1 (`/v1/**`, `ApiV1Controller`): the stable public API for the CLI and other clients, GET only. Its contract
   is the committed `api/openapi-v1.json`, kept in sync by `ApiV1OpenApiSpecTest`. Filters (country, flag, AS,
   nickname) run in the client over a whole cached day, so query parameters can not multiply server-side cache keys.
   The only query parameters (`month` on the fingerprint lookup, `from`/`to` on daily counts) are strictly parsed and
   are not cache keys. The fingerprint must be 40 hex characters. The relays of a day have their own cache of 40 days, which the map uses too: it is warmed up after each import, and empty days are not cached.
+- Relay search (`/v1/search/relays`): the one v1 endpoint with free query parameters, so it is not cached. Instead each
+  parameter is strictly parsed (`RelaySearchQuery`), every criterion is answered by an index, wildcard nicknames need 3
+  letters in a row, pages stop at 1000 results, at most 4 searches run at once (429 otherwise) and a query is cancelled
+  after 10 seconds (503).
 - CLI (`cli/`): a read-only client of API v1, run by users. It treats API responses as untrusted. Terminal output is
   an allowlist, enforced at the sink: stdout, stderr (including stack traces) and `--output` files are wrapped in
   `TerminalSafePrintStream`, which lets only visible text (letters, marks, numbers, punctuation, symbols, spaces), line
@@ -144,10 +154,19 @@ Relay data is public by design, so confidentiality of relay data is not an asset
 - Ingestion: remote file names must not contain `/`, `\`, `.` or `..`, and target directories must resolve inside the
   download directory (real-path check). Downloads are written to a temp file and kept only if the size matches the
   index. Free-text descriptor fields (contact, platform, protocols) are truncated to 255 characters; family
-  entries are stored untruncated.
+  entries are stored untruncated. Traffic histories count only for intervals that end between 14 days before and 1 hour
+  after the descriptor was published, with at most 1 Tbit/s, so a relay can not add traffic to days far from its
+  descriptors or overflow a daily sum.
 - Tor Metrics import: one fixed configured URL (http(s) only, no redirects), connect and request timeouts, at most
   128 MB read per response, every line validated (strict date, `[a-z]{2}` country, bounded numbers, no future dates),
   bound parameters only. The API serves the stored rows for a validated `LocalDate`, cached per day with a bounded cache.
+- Relay events: two fixed configured URLs (http(s) only, no redirects), connect and request timeouts, a deadline for
+  reading the body (`DeadlineInputStream` closes a stalled download), at most 1 MB
+  read for the curated list and 16 MB for the feed. The curated list is rejected as a whole on any unknown field or
+  invalid value (strict dates, ISO 3166 codes, titles without control characters, https links without credentials),
+  the same check the backend tests run on the file in the repository. The Atom parser refuses DTDs and external
+  entities, skips invalid entries and keeps only https links. A failed or invalid download keeps the last good copy;
+  the image contains the curated list as fallback. The frontend renders titles and links as text and `href`s only.
 - Reverse DNS: at most 10 PTR names verified per IP, forward results filtered to public addresses, results cached for
   6 hours with `sync = true`. PTR and forward (A/AAAA) lookups use dnsjava with a 1 s query timeout and run on at most
   8 dedicated threads with a 2 s deadline per IP. Names not verified by then are returned as unverified. When all
@@ -167,7 +186,8 @@ Relay data is public by design, so confidentiality of relay data is not an asset
   metrics-lib is copied from an upstream release tarball. Its checksum and local patches are listed in
   `backend/src/main/java/org/torproject/VENDORED.md`. The IP lookup databases are downloaded at build time from the
   immutable release pinned by `ipLookupDataVersion` in `backend/gradle.properties` (TorMap/ip-lookup-data, a mirror of
-  DB-IP Lite) and checked against that release's `SHA256SUMS`.
+  DB-IP Lite) and checked against that release's `SHA256SUMS`. The World Bank population and internet user CSV comes the
+  same way from the release pinned by `worldBankDataVersion`; the backend parses it leniently and skips invalid rows.
 - Releases: only the Release workflow pushes `v*` tags and version bumps. It uses an installation token of the
   release GitHub App (contents only, this repository only, valid for an hour), created from the app's private key in
   the `release` environment (master only). The tag and master rulesets let only that app bypass them. The Docker Hub secrets live in the

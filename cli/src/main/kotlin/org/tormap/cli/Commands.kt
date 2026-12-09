@@ -24,6 +24,8 @@ import com.github.ajalt.clikt.parameters.types.path
 import com.github.ajalt.clikt.parameters.types.restrictTo
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import java.io.IOException
 import java.io.PrintStream
@@ -321,6 +323,69 @@ class Relay : CoreCliktCommand(name = "relay") {
     }
 }
 
+class Search : CoreCliktCommand(name = "search") {
+    override fun help(context: Context) =
+        "Find relays across all months by nickname, fingerprint, address or autonomous system. Several options must " +
+            "all match. Lists each relay once, the most recently seen first, with the months it matched in."
+    private val settings by requireObject<Settings>()
+    private val nickname by option(
+        "--nickname",
+        "-n",
+        help = "Nickname, ignoring case. * and ? match any characters; then it needs 3 letters or digits in a row",
+    )
+    private val fingerprint by option("--fingerprint", help = "Fingerprint or its first 4 or more characters")
+        .convert { it.removePrefix("$").replace(" ", "") }
+    private val address by option(
+        "--address",
+        help = "IPv4 address, or its first octets with a dot at the end, e.g. 192.0.2.",
+    )
+    private val autonomousSystem by option("--as", help = "Autonomous system number, e.g. 24940")
+    private val from by option("--from", help = "First month, like 2024-05").convert { validMonth(it) }
+    private val to by option("--to", help = "Last month").convert { validMonth(it) }
+    private val limit by option(
+        "--limit",
+        help = "Print at most this many relays (default: $DEFAULT_SEARCH_LIMIT, at most $MAX_SEARCH_RESULTS)",
+    ).int().restrictTo(1, MAX_SEARCH_RESULTS).default(DEFAULT_SEARCH_LIMIT)
+
+    override fun run() {
+        checkRange(from, to)
+        val criteria = listOfNotNull(
+            nickname?.let { "nickname" to it },
+            fingerprint?.let { "fingerprint" to it },
+            address?.let { "address" to it },
+            autonomousSystem?.let { "as" to it },
+        )
+        if (criteria.isEmpty()) {
+            throw UsageError("Search by at least one of --nickname, --fingerprint, --address or --as.")
+                .also { it.context = currentContext }
+        }
+        val months = listOfNotNull(from?.let { "from" to it }, to?.let { "to" to it })
+        val relays = mutableListOf<JsonObject>()
+        var hasMore = true
+        while (hasMore && relays.size < limit) {
+            val pageSize = minOf(SEARCH_PAGE_SIZE, limit - relays.size)
+            val page = settings.api.searchRelays(
+                criteria + months + listOf("limit" to pageSize.toString(), "offset" to relays.size.toString()),
+            )
+            val found = page["relays"]!!.jsonArray.map { it.jsonObject }
+            relays += found
+            hasMore = page.text("hasMore") == "true" && found.size == pageSize
+        }
+        settings.output { it.rows(relays, Fields.RELAY_SEARCH_RESULT_TABLE, Fields.RELAY_SEARCH_RESULT) }
+        if (relays.isEmpty()) throw ProgramResult(ExitCode.NOT_FOUND)
+        if (hasMore) {
+            settings.note(
+                "Only the first ${relays.size} relays are shown. Use --limit (up to $MAX_SEARCH_RESULTS) or narrow " +
+                    "the search down.",
+            )
+        }
+    }
+}
+
+private const val DEFAULT_SEARCH_LIMIT = 100
+private const val SEARCH_PAGE_SIZE = 100
+private const val MAX_SEARCH_RESULTS = 1000
+
 class Family : CoreCliktCommand(name = "family") {
     override fun help(context: Context) =
         "List the members of a relay family, by a member's fingerprint or nickname, or by family ID."
@@ -394,6 +459,52 @@ class Usage : CoreCliktCommand(name = "usage") {
         val limited = limit?.let { rows.take(it) } ?: rows
         settings.output { it.rows(limited, Fields.COUNTRY_USAGE) }
         if (rows.isEmpty()) throw ProgramResult(ExitCode.NOT_FOUND)
+    }
+}
+
+class Events : CoreCliktCommand(name = "events") {
+    override fun help(context: Context) =
+        "Events that may explain unusual relay counts, from TorMap's list and the Tor Metrics timeline (CC BY 3.0 US)."
+    private val settings by requireObject<Settings>()
+    private val day by option("--day", help = "Only events on this day, like 2014-12-26").convertDay()
+    private val from by option("--from", help = "Only events that end on or after this day").convertDay()
+    private val to by option("--to", help = "Only events that start on or before this day").convertDay()
+    private val countries by option(
+        "--country",
+        "-c",
+        help = "Only events in these countries, e.g. CN,IR (events of the whole network are kept)",
+    ).split(",").default(emptyList())
+
+    override fun run() {
+        checkRange(from, to)
+        val wanted = countries.map { it.trim().uppercase() }.toSet()
+        // Days are ISO dates, so they compare as text. An event without an end lasts until today.
+        val first = listOfNotNull(day, from).maxOrNull()
+        val last = listOfNotNull(day, to).minOrNull()
+        val events = settings.api.events().map { it.jsonObject }.filter { event ->
+            val start = event.text("from")
+            val end = event.text("to").ifEmpty { "9999-12-31" }
+            // A malformed entry is skipped instead of crashing the command
+            val eventCountries = (event["countries"] as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.content }
+                .orEmpty()
+            (first == null || end >= first) &&
+                (last == null || start <= last) &&
+                (wanted.isEmpty() || eventCountries.isEmpty() || eventCountries.any { it in wanted })
+        }
+        settings.output { output ->
+            if (settings.format == Format.JSON || settings.format == Format.NDJSON) {
+                output.rows(events, Fields.EVENT)
+            } else {
+                // Tables and CSV name the source instead of printing it as JSON
+                val flat = events.map { event ->
+                    val source = event["source"] as? JsonObject
+                    JsonObject(event + ("source" to JsonPrimitive(source?.text("name").orEmpty())))
+                }
+                output.rows(flat, Fields.EVENT_TABLE, Fields.EVENT)
+            }
+        }
+        if (events.isEmpty()) throw ProgramResult(ExitCode.NOT_FOUND)
     }
 }
 

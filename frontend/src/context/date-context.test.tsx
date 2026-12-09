@@ -63,6 +63,27 @@ describe("DateProvider", () => {
         expect(result.current.selectedDate).toBe("2024-01-01")
     })
 
+    it("ignores a compare day from the URL that equals the selected day", async () => {
+        window.location.hash = "#day=2024-01-02&compare=2024-01-02"
+        const {result, act} = await render()
+        await act(() => result.current.setAvailableDays(["2024-01-01", "2024-01-02", "2024-01-03"]))
+        expect(result.current.selectedDate).toBe("2024-01-02")
+        expect(result.current.compareDate).toBeUndefined()
+        expect(window.location.hash).not.toContain("compare=")
+    })
+
+    it("pauses the comparison while the selected day is the compare day", async () => {
+        window.location.hash = "#day=2024-01-03&compare=2024-01-01"
+        const {result, act} = await render()
+        await act(() => result.current.setAvailableDays(["2024-01-01", "2024-01-02", "2024-01-03"]))
+        expect(result.current.compareDate).toBe("2024-01-01")
+        await act(() => result.current.setSelectedDate("2024-01-01"))
+        expect(result.current.compareDate).toBeUndefined()
+        await act(() => result.current.setSelectedDate("2024-01-02"))
+        expect(result.current.compareDate).toBe("2024-01-01")
+        expect(window.location.hash).toContain("compare=2024-01-01")
+    })
+
     it("tells the user when historic data is still processing", async () => {
         const {result, act} = await render()
         await act(() => result.current.setAvailableDays(["2024-01-01", "2024-01-02"]))

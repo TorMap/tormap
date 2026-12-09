@@ -27,7 +27,8 @@ data class UsageStatisticsConfig(
     val connectTimeout: Duration,
 
     /**
-     * The time a complete request (including reading the body) may take
+     * The time until the response headers arrive. Reading the body is not limited, because the rows are stored
+     * while the CSV is read.
      */
     val requestTimeout: Duration,
 

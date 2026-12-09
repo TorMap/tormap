@@ -23,6 +23,7 @@ pull request ──► required checks ──► review and merge to master ─�
 | `zap.yml` | Weekly | ZAP baseline (passive) scan of the `:edge` backend image with test data, never production | None | Job summary, `zap-report` artifact |
 | `scorecard.yml` | master, weekly | OpenSSF Scorecard of the repository's supply-chain practices | None | Public score, Code scanning results |
 | `fuzzing.yml` | Daily (master) | Jazzer fuzzing of the backend parsers with ClusterFuzzLite, see `.clusterfuzzlite/` | None | Issues labeled `fuzzing` for crashes |
+| `event-review.yml` | Weekly | Compares the days the relay count timeline flags with `data/events.json` and the deployed `/v1/events`, suggests Tor Metrics timeline entries | None | One issue labeled `event-review` listing unexplained days |
 | `release.yml` | Manual (master) | Version bump commit, `vX.Y.Z` tag, draft release | Release GitHub App (env `release`) | Tag, draft release |
 | `backend-docker.yml` | PR, master, `v*` tags | Build the image and its SBOM without secrets, then push exactly that digest and attest both | Docker Hub (env `docker-hub`), push job only | `tormap/backend` |
 | `frontend-docker.yml` | PR, master, `v*` tags | PR: build, smoke test and Grype scan without secrets; push: build and push the image | Docker Hub (env `docker-hub`), push job only | `tormap/frontend` |

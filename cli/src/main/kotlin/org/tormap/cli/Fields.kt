@@ -30,6 +30,19 @@ object Fields {
     val RELAY_MONTH_TABLE =
         listOf("month", "nickname", "address", "autonomousSystemNumber", "platform", "bandwidthObserved")
 
+    /** RelaySearchResultV1Dto, a relay found by a search across all months */
+    val RELAY_SEARCH_RESULT = listOf(
+        "fingerprint", "nickname", "address", "autonomousSystemNumber", "autonomousSystemName", "firstMonth",
+        "lastMonth", "day", "months",
+    )
+
+    /** The search result columns shown in a terminal table */
+    val RELAY_SEARCH_RESULT_TABLE =
+        listOf("fingerprint", "nickname", "address", "autonomousSystemNumber", "firstMonth", "lastMonth")
+
+    /** RelaySearchV1Dto, a page of search results */
+    val RELAY_SEARCH_PAGE = listOf("relays", "hasMore")
+
     /** RelayIdentifiersV1Dto, members of a family */
     val FAMILY_MEMBER = listOf("fingerprint", "nickname")
 
@@ -41,6 +54,15 @@ object Fields {
 
     /** CountryUsageDto */
     val COUNTRY_USAGE = listOf("country", "users", "lower", "upper", "frac")
+
+    /** RelayEventV1Dto, events that may explain unusual days */
+    val EVENT = listOf("id", "from", "to", "countries", "title", "links", "source")
+
+    /** The event columns shown in a terminal table */
+    val EVENT_TABLE = listOf("from", "to", "countries", "title", "source")
+
+    /** RelayEventSourceV1Dto, the name is printed in tables and CSV */
+    val EVENT_SOURCE = listOf("name")
 
     /** The relay columns shown in a terminal table; CSV and JSON contain all fields */
     val RELAY_TABLE = listOf("fingerprint", "nickname", "country", "consensusWeight", "autonomousSystemNumber", "flags")

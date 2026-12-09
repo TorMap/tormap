@@ -65,11 +65,20 @@ tormap relay '$A1B2 C3D4 ...'
 tormap relay MyRelay --month 2024-05
 tormap relay MyRelay --history   # every month it was seen, with nickname, address, AS, platform and contact then
 
+# Search all months by nickname (* and ?), fingerprint prefix, address or address prefix, and autonomous system
+tormap search --nickname '*relay*' --as 24940
+tormap search --address 192.0.2. --from 2023-01 --to 2023-12
+tormap search --fingerprint A1B2C3D4
+
 # Family members of a relay, autonomous systems, relay counts and Tor users per country
 tormap family MyRelay
 tormap as --name hetzner
 tormap stats --from 2024-01-01 --to 2024-01-31
 tormap usage --country DE,NL   # latest day with estimates, Tor Metrics publishes them 2 to 3 days later
+
+# Events that may explain unusual relay counts, e.g. around a day or in a country
+tormap events --day 2014-12-26
+tormap events --country CN
 
 # Everything over Tor
 tormap --proxy socks5h://127.0.0.1:9050 relays --nickname 'tor*'

@@ -38,6 +38,11 @@ check "shows a relay by fingerprint for a month" 0 '"platform": ?"Tor 0.4.7.16 o
     tormap relay 'AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA' --month 2024-02 --format json
 check "lists the months of a relay" 0 '^2024-02,2024-02-20,e2eAlphaOld,127.0.0.1' tormap relay e2eAlpha --history --format csv
 check "the history has every month" 0 '2024-04' tormap relay "$(printf 'A%.0s' {1..40})" --history --format csv
+check "searches relays across all months" 0 '^A{40},e2eAlpha,127\.0\.0\.1,24940,Hetzner Online GmbH,2024-02,2024-04,2024-04-10,2024-02 2024-03 2024-04$' \
+    tormap search --nickname 'e2e*' --format csv
+check "combines search criteria" 0 '^B{40},e2eBravo' tormap search --address 127.0.0. --as 1101 --format csv
+check "a search without results is exit code 3" 3 '' tormap search --fingerprint DDDD
+check "a malformed search shows the reason" 1 '3 letters or digits in a row' tormap search --nickname 'e2*'
 check "an unknown fingerprint is exit code 3" 3 '' tormap relay "$(printf 'D%.0s' {1..40})"
 check "a relay with the required flags is exit code 0" 0 '' tormap -q relay e2eBravo --day 2024-03-05 --require-flag Running,Guard
 check "a missing flag is exit code 5" 5 'lacks Exit' tormap relay e2eBravo --day 2024-03-05 --require-flag Exit

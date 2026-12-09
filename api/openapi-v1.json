@@ -52,6 +52,49 @@
         "tags" : [ "API v1" ]
       }
     },
+    "/v1/country-statistics/{day}" : {
+      "get" : {
+        "operationId" : "getCountryStatistics",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "day",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CountryStatisticsV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the population and the share of internet users per country for the year of a day, or the latest earlier year with a value. Source: World Bank (CC BY 4.0).",
+        "tags" : [ "API v1" ]
+      }
+    },
     "/v1/country-usage/{day}" : {
       "get" : {
         "operationId" : "getCountryUsage",
@@ -131,6 +174,46 @@
         "tags" : [ "API v1" ]
       }
     },
+    "/v1/days/{day}/bandwidth-weights" : {
+      "get" : {
+        "operationId" : "getBandwidthWeights",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "day",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BandwidthWeightsV1Dto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the bandwidth-weights of the first consensus of a day, which clients use with the consensus weights to pick guard, middle and exit relays. 404 if the consensuses of the day had none.",
+        "tags" : [ "API v1" ]
+      }
+    },
     "/v1/days/{day}/relays" : {
       "get" : {
         "operationId" : "getRelaysOfDay",
@@ -170,7 +253,85 @@
             "description" : "Bad Request"
           }
         },
-        "summary" : "Returns all relays of a day with fingerprint, nickname, country, location, flags, consensus weight, autonomous system and family.",
+        "summary" : "Returns all relays of a day with fingerprint, nickname, country, location, flags, consensus weight, autonomous system, family and observed bandwidth.",
+        "tags" : [ "API v1" ]
+      }
+    },
+    "/v1/days/{day}/traffic" : {
+      "get" : {
+        "operationId" : "getTrafficOfDay",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "day",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RelayTrafficV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the bytes each relay read and wrote on a day (UTC), as reported in their extra-info descriptors, ordered by fingerprint. Empty if TorMap has no traffic for the day.",
+        "tags" : [ "API v1" ]
+      }
+    },
+    "/v1/events" : {
+      "get" : {
+        "operationId" : "getEvents",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RelayEventV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns events that may explain unusual days in the number of relays, oldest first. Sources: the curated list in the TorMap repository and the Tor Metrics timeline (CC BY 3.0 US).",
         "tags" : [ "API v1" ]
       }
     },
@@ -351,6 +512,147 @@
         "tags" : [ "API v1" ]
       }
     },
+    "/v1/relays/{fingerprint}/traffic" : {
+      "get" : {
+        "operationId" : "getRelayTraffic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "fingerprint",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "month",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DailyTrafficV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the bytes a relay read and wrote per day (UTC) in a month (like 2024-05, default: the latest month with data), as reported in its extra-info descriptors, oldest first.",
+        "tags" : [ "API v1" ]
+      }
+    },
+    "/v1/search/relays" : {
+      "get" : {
+        "operationId" : "searchRelays",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "nickname",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fingerprint",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "address",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "as",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "offset",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RelaySearchV1Dto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Searches relays across all months by nickname (* and ? as wildcards, ignoring case), fingerprint or a prefix of at least 4 characters, IPv4 address or its first octets ending with a dot (like 192.0.2.), or autonomous system number. Several criteria must all match, optionally only within the months 'from' to 'to'. Returns the matching relays with the months they matched in, the most recently seen first, at most 'limit' (1 to 100, default 50) per page and 1000 in total.",
+        "tags" : [ "API v1" ]
+      }
+    },
     "/v1/statistics/daily-counts" : {
       "get" : {
         "operationId" : "getDailyCounts",
@@ -457,6 +759,52 @@
         },
         "required" : [ "number" ]
       },
+      "BandwidthWeightsV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "scale" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "weights" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "day", "scale", "weights" ]
+      },
+      "CountryStatisticsV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "country" : {
+            "type" : "string"
+          },
+          "internetUsersPercent" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "internetUsersYear" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "population" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "populationYear" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "country" ]
+      },
       "CountryUsageDto" : {
         "type" : "object",
         "properties" : {
@@ -507,6 +855,24 @@
           }
         },
         "required" : [ "day", "exit", "guard", "other", "total" ]
+      },
+      "DailyTrafficV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "readBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "day", "readBytes", "writtenBytes" ]
       },
       "FamilyV1Dto" : {
         "type" : "object",
@@ -636,6 +1002,59 @@
         },
         "required" : [ "address", "allowSingleHopExits", "bandwidthBurst", "bandwidthObserved", "bandwidthRate", "cachesExtraInfo", "confirmedFamilyMembers", "day", "familyKeys", "fingerprint", "hibernating", "hiddenServiceDir", "month", "nickname", "tunnelledDirServer", "unverifiedHostNames", "verifiedHostNames" ]
       },
+      "RelayEventSourceV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "license" : {
+            "type" : [ "string", "null" ]
+          },
+          "licenseUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "url" ]
+      },
+      "RelayEventV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "countries" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/RelayEventSourceV1Dto"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          }
+        },
+        "required" : [ "countries", "from", "id", "links", "source", "title" ]
+      },
       "RelayIdentifiersV1Dto" : {
         "type" : "object",
         "properties" : {
@@ -688,10 +1107,92 @@
         },
         "required" : [ "address", "bandwidthObserved", "day", "month", "nickname" ]
       },
+      "RelaySearchResultV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "autonomousSystemName" : {
+            "type" : [ "string", "null" ]
+          },
+          "autonomousSystemNumber" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "fingerprint" : {
+            "type" : "string"
+          },
+          "firstMonth" : {
+            "type" : "string"
+          },
+          "lastMonth" : {
+            "type" : "string"
+          },
+          "months" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nickname" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "day", "fingerprint", "firstMonth", "lastMonth", "months", "nickname" ]
+      },
+      "RelaySearchV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "relays" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RelaySearchResultV1Dto"
+            }
+          }
+        },
+        "required" : [ "hasMore", "limit", "offset", "relays" ]
+      },
+      "RelayTrafficV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "fingerprint" : {
+            "type" : "string"
+          },
+          "readBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "fingerprint", "readBytes", "writtenBytes" ]
+      },
       "RelayV1Dto" : {
         "type" : "object",
         "properties" : {
           "autonomousSystemNumber" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "bandwidthObserved" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
