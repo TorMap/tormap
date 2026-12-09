@@ -179,7 +179,8 @@ Relay data is public by design, so confidentiality of relay data is not an asset
   metrics-lib is copied from an upstream release tarball. Its checksum and local patches are listed in
   `backend/src/main/java/org/torproject/VENDORED.md`. The IP lookup databases are downloaded at build time from the
   immutable release pinned by `ipLookupDataVersion` in `backend/gradle.properties` (TorMap/ip-lookup-data, a mirror of
-  DB-IP Lite) and checked against that release's `SHA256SUMS`.
+  DB-IP Lite) and checked against that release's `SHA256SUMS`. The World Bank population and internet user CSV comes the
+  same way from the release pinned by `worldBankDataVersion`; the backend parses it leniently and skips invalid rows.
 - Releases: only the Release workflow pushes `v*` tags and version bumps. It uses an installation token of the
   release GitHub App (contents only, this repository only, valid for an hour), created from the app's private key in
   the `release` environment (master only). The tag and master rulesets let only that app bypass them. The Docker Hub secrets live in the

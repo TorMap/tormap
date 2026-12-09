@@ -34,6 +34,19 @@
     },
     {
       "customType": "regex",
+      "description": "World Bank population and internet users, released in TorMap/ip-lookup-data when the World Bank updates them",
+      "managerFilePatterns": [
+        "/^backend/gradle\\.properties$/"
+      ],
+      "matchStrings": [
+        "worldBankDataVersion=(?<currentValue>world-bank-\\d{4}-\\d{2}-\\d{2})"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "TorMap/ip-lookup-data",
+      "versioningTemplate": "regex:^world-bank-(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})$"
+    },
+    {
+      "customType": "regex",
       "description": "Scanner images (Grype, Syft, ZAP) run in workflow steps, which the github-actions manager does not read",
       "managerFilePatterns": [
         "/^\\.github/workflows/(image-scan|backend-docker|frontend-docker|zap)\\.yml$/"

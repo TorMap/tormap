@@ -16,6 +16,7 @@ import org.tormap.adapter.dto.AutonomousSystemDto
 import org.tormap.adapter.dto.CountryUsageDto
 import org.tormap.adapter.dto.DailyRelayCountDto
 import org.tormap.adapter.dto.v1.BandwidthWeightsV1Dto
+import org.tormap.adapter.dto.v1.CountryStatisticsV1Dto
 import org.tormap.adapter.dto.v1.DailyTrafficV1Dto
 import org.tormap.adapter.dto.v1.FamilyV1Dto
 import org.tormap.adapter.dto.v1.RelayDetailsV1Dto
@@ -30,6 +31,7 @@ import org.tormap.database.repository.ConsensusBandwidthWeightsRepository
 import org.tormap.database.repository.RelayDetailsRepositoryImpl
 import org.tormap.database.repository.RelayTrafficRepository
 import org.tormap.service.ApiV1RelaysOfDayService
+import org.tormap.service.CountryStatisticsService
 import org.tormap.service.RelayDetailsQueryService
 import org.tormap.service.RelayEventService
 import org.tormap.service.search.RelaySearchQuery
@@ -59,6 +61,7 @@ class ApiV1Controller(
     private val relayDetailsRepositoryImpl: RelayDetailsRepositoryImpl,
     private val relayDetailsQueryService: RelayDetailsQueryService,
     private val apiV1RelaysOfDayService: ApiV1RelaysOfDayService,
+    private val countryStatisticsService: CountryStatisticsService,
     private val relayEventService: RelayEventService,
     private val consensusBandwidthWeightsRepository: ConsensusBandwidthWeightsRepository,
     private val relayTrafficRepository: RelayTrafficRepository,
@@ -239,6 +242,15 @@ class ApiV1Controller(
     @Operation(summary = "Returns the estimated number of Tor users per country for a day. Source: Tor Metrics.")
     @GetMapping("country-usage/{day}")
     fun getCountryUsage(@PathVariable day: String): List<CountryUsageDto> = countryUsageController.getDay(parseDay(day))
+
+    @Operation(
+        summary =
+        "Returns the population and the share of internet users per country for the year of a day, or the latest " +
+            "earlier year with a value. Source: World Bank (CC BY 4.0).",
+    )
+    @GetMapping("country-statistics/{day}")
+    fun getCountryStatistics(@PathVariable day: String): List<CountryStatisticsV1Dto> =
+        countryStatisticsService.forYear(parseDay(day).year)
 
     @Operation(
         summary = "Returns events that may explain unusual days in the number of relays, oldest first. Sources: " +
