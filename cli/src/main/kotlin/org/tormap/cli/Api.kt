@@ -126,6 +126,8 @@ class ApiClient(
     fun countryUsage(day: String): JsonArray =
         required("v1/country-usage/${encode(day)}").objects("v1/country-usage/$day")
 
+    fun events(): JsonArray = required("v1/events").objects("v1/events")
+
     /** A list of objects, as every list endpoint returns. Anything else is an error instead of a crash in the commands. */
     private fun JsonElement.objects(path: String): JsonArray =
         (this as? JsonArray)?.takeIf { array -> array.all { it is JsonObject } } ?: throw unexpected(path)

@@ -71,6 +71,10 @@ tormap as --name hetzner
 tormap stats --from 2024-01-01 --to 2024-01-31
 tormap usage --country DE,NL   # latest day with estimates, Tor Metrics publishes them 2 to 3 days later
 
+# Events that may explain unusual relay counts, e.g. around a day or in a country
+tormap events --day 2014-12-26
+tormap events --country CN
+
 # Everything over Tor
 tormap --proxy socks5h://127.0.0.1:9050 relays --nickname 'tor*'
 

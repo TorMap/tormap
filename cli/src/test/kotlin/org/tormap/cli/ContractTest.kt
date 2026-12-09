@@ -28,6 +28,8 @@ class ContractTest :
             missing("AutonomousSystemDto", Fields.AUTONOMOUS_SYSTEM).shouldBeEmpty()
             missing("DailyRelayCountDto", Fields.DAILY_COUNT).shouldBeEmpty()
             missing("CountryUsageDto", Fields.COUNTRY_USAGE).shouldBeEmpty()
+            missing("RelayEventV1Dto", Fields.EVENT + Fields.EVENT_TABLE).shouldBeEmpty()
+            missing("RelayEventSourceV1Dto", Fields.EVENT_SOURCE).shouldBeEmpty()
         }
 
         "every path the CLI calls exists in the API v1 spec" {
@@ -40,6 +42,7 @@ class ContractTest :
                 "/v1/autonomous-systems/{month}",
                 "/v1/statistics/daily-counts",
                 "/v1/country-usage/{day}",
+                "/v1/events",
             )
             (used - paths).shouldBeEmpty()
         }

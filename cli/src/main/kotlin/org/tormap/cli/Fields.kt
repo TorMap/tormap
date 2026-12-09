@@ -42,6 +42,15 @@ object Fields {
     /** CountryUsageDto */
     val COUNTRY_USAGE = listOf("country", "users", "lower", "upper", "frac")
 
+    /** RelayEventV1Dto, events that may explain unusual days */
+    val EVENT = listOf("id", "from", "to", "countries", "title", "links", "source")
+
+    /** The event columns shown in a terminal table */
+    val EVENT_TABLE = listOf("from", "to", "countries", "title", "source")
+
+    /** RelayEventSourceV1Dto, the name is printed in tables and CSV */
+    val EVENT_SOURCE = listOf("name")
+
     /** The relay columns shown in a terminal table; CSV and JSON contain all fields */
     val RELAY_TABLE = listOf("fingerprint", "nickname", "country", "consensusWeight", "autonomousSystemNumber", "flags")
 }

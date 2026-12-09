@@ -36,6 +36,7 @@ fun runCli(args: Array<String>, rawStdout: PrintStream, rawStderr: PrintStream, 
         AutonomousSystems(),
         Stats(),
         Usage(),
+        Events(),
         CompletionCommand(name = "completion", help = "Print a shell completion script for bash, zsh or fish."),
     )
     command.context {
