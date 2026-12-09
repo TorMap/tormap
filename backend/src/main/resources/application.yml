@@ -27,6 +27,11 @@ descriptor:
     archiveRelayServers: /archive/relay-descriptors/server-descriptors/
     recentRelayConsensuses: /recent/relay-descriptors/consensuses/
     recentRelayServers: /recent/relay-descriptors/server-descriptors/
+    archiveRelayExtraInfos: /archive/relay-descriptors/extra-infos/
+    recentRelayExtraInfos: /recent/relay-descriptors/extra-infos/
+    # The first month (like 2020-01) of relay traffic to import from the extra-info archives, empty for all months.
+    # Each monthly archive is deleted after its import, so at most one (up to 500 MB) is on disk at a time.
+    archiveRelayExtraInfosFromMonth: ${TORMAP_TRAFFIC_FROM_MONTH:}
 usage-statistics:
     baseUrl: https://metrics.torproject.org
     relayUsersPath: /userstats-relay-country.csv
@@ -121,7 +126,7 @@ spring:
             # One thread per @Scheduled job in SchedulingService, so the jobs run in parallel.
             # Each job still waits for its own previous run to finish (fixedDelay).
             pool:
-                size: 8
+                size: 10
             thread-name-prefix: scheduling-
     datasource:
         url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/postgres}

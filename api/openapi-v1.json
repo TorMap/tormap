@@ -131,6 +131,46 @@
         "tags" : [ "API v1" ]
       }
     },
+    "/v1/days/{day}/bandwidth-weights" : {
+      "get" : {
+        "operationId" : "getBandwidthWeights",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "day",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BandwidthWeightsV1Dto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the bandwidth-weights of the first consensus of a day, which clients use with the consensus weights to pick guard, middle and exit relays. 404 if the consensuses of the day had none.",
+        "tags" : [ "API v1" ]
+      }
+    },
     "/v1/days/{day}/relays" : {
       "get" : {
         "operationId" : "getRelaysOfDay",
@@ -170,7 +210,50 @@
             "description" : "Bad Request"
           }
         },
-        "summary" : "Returns all relays of a day with fingerprint, nickname, country, location, flags, consensus weight, autonomous system and family.",
+        "summary" : "Returns all relays of a day with fingerprint, nickname, country, location, flags, consensus weight, autonomous system, family and observed bandwidth.",
+        "tags" : [ "API v1" ]
+      }
+    },
+    "/v1/days/{day}/traffic" : {
+      "get" : {
+        "operationId" : "getTrafficOfDay",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "day",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RelayTrafficV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the bytes each relay read and wrote on a day (UTC), as reported in their extra-info descriptors, ordered by fingerprint. Empty if TorMap has no traffic for the day.",
         "tags" : [ "API v1" ]
       }
     },
@@ -348,6 +431,56 @@
           }
         },
         "summary" : "Returns every month in which the relay published a server descriptor, oldest first, with its nickname, address, autonomous system, platform, contact, observed bandwidth and family in that month.",
+        "tags" : [ "API v1" ]
+      }
+    },
+    "/v1/relays/{fingerprint}/traffic" : {
+      "get" : {
+        "operationId" : "getRelayTraffic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "fingerprint",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "month",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DailyTrafficV1Dto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the bytes a relay read and wrote per day (UTC) in a month (like 2024-05, default: the latest month with data), as reported in its extra-info descriptors, oldest first.",
         "tags" : [ "API v1" ]
       }
     },
@@ -548,6 +681,27 @@
         },
         "required" : [ "number" ]
       },
+      "BandwidthWeightsV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "scale" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "weights" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "day", "scale", "weights" ]
+      },
       "CountryUsageDto" : {
         "type" : "object",
         "properties" : {
@@ -598,6 +752,24 @@
           }
         },
         "required" : [ "day", "exit", "guard", "other", "total" ]
+      },
+      "DailyTrafficV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "readBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "day", "readBytes", "writtenBytes" ]
       },
       "FamilyV1Dto" : {
         "type" : "object",
@@ -840,10 +1012,31 @@
         },
         "required" : [ "hasMore", "limit", "offset", "relays" ]
       },
+      "RelayTrafficV1Dto" : {
+        "type" : "object",
+        "properties" : {
+          "fingerprint" : {
+            "type" : "string"
+          },
+          "readBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "fingerprint", "readBytes", "writtenBytes" ]
+      },
       "RelayV1Dto" : {
         "type" : "object",
         "properties" : {
           "autonomousSystemNumber" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "bandwidthObserved" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },

@@ -69,7 +69,11 @@ class DescriptorFileService(
 
     fun deleteRecentFileReferences() {
         processedFileRepository.deleteById_TypeInAndLastModifiedBefore(
-            listOf(DescriptorType.RECENT_RELAY_CONSENSUS, DescriptorType.RECENT_RELAY_SERVER),
+            listOf(
+                DescriptorType.RECENT_RELAY_CONSENSUS,
+                DescriptorType.RECENT_RELAY_SERVER,
+                DescriptorType.RECENT_RELAY_EXTRA_INFO,
+            ),
             Instant.now().minus(DAYS_TO_KEEP_RECENT_FILES, ChronoUnit.DAYS).toEpochMilli(),
         )
     }
