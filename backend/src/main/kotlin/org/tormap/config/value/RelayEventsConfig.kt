@@ -23,6 +23,6 @@ data class RelayEventsConfig(
 
     val connectTimeout: Duration,
 
-    /** The time a complete request (including reading the body) may take */
+    /** The time until the response headers arrive, and again the time reading the body may take */
     val requestTimeout: Duration,
 )

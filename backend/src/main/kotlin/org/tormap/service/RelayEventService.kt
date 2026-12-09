@@ -6,6 +6,7 @@ import org.tormap.adapter.dto.v1.RelayEventSourceV1Dto
 import org.tormap.adapter.dto.v1.RelayEventV1Dto
 import org.tormap.config.value.RelayEventsConfig
 import org.tormap.util.CuratedRelayEvents
+import org.tormap.util.DeadlineInputStream
 import org.tormap.util.LimitedInputStream
 import org.tormap.util.RelayEventsParser
 import org.tormap.util.TorMetricsNewsEntry
@@ -103,7 +104,8 @@ class RelayEventService(private val config: RelayEventsConfig) {
             response.body().close()
             error("Unexpected status ${response.statusCode()}")
         }
-        return LimitedInputStream(response.body(), maxBytes)
+        // The request timeout only covers the response headers, so reading the body gets its own deadline
+        return LimitedInputStream(DeadlineInputStream(response.body(), config.requestTimeout), maxBytes)
     }
 
     private fun merge(): List<RelayEventV1Dto> {

@@ -3,11 +3,13 @@ package org.tormap.service
 import com.sun.net.httpserver.HttpServer
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import org.tormap.config.value.RelayEventsConfig
 import java.io.File
 import java.net.InetSocketAddress
 import java.time.Duration
+import java.util.concurrent.Executors
 
 class RelayEventServiceTest :
     StringSpec({
@@ -15,6 +17,14 @@ class RelayEventServiceTest :
 
         // A local stand-in for GitHub and Tor Metrics
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            // A server that sends the headers and the start of the body, then stops sending
+            createContext("/stalled") { exchange ->
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.write("<feed".toByteArray())
+                exchange.responseBody.flush()
+                Thread.sleep(30_000)
+                exchange.close()
+            }
             createContext("/") { exchange ->
                 val (status, body) = responses[exchange.requestURI.path] ?: (404 to ByteArray(0))
                 if (status in 300..399) exchange.responseHeaders.add("Location", "https://example.com/")
@@ -22,19 +32,24 @@ class RelayEventServiceTest :
                 if (body.isNotEmpty()) exchange.responseBody.write(body)
                 exchange.close()
             }
+            executor = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
             start()
         }
         val baseUrl = "http://127.0.0.1:${server.address.port}"
         val feed = RelayEventServiceTest::class.java.getResource("/events/news.atom")!!.readBytes()
 
-        fun service(maxFeedBytes: Long = 1_000_000) = RelayEventService(
+        fun service(
+            maxFeedBytes: Long = 1_000_000,
+            feedPath: String = "/news.atom",
+            requestTimeout: Duration = Duration.ofSeconds(5),
+        ) = RelayEventService(
             RelayEventsConfig(
                 curatedUrl = "$baseUrl/events.json",
-                torMetricsFeedUrl = "$baseUrl/news.atom",
+                torMetricsFeedUrl = "$baseUrl$feedPath",
                 torMetricsProtocols = setOf("relay", "OR", "exit"),
                 maxFeedBytes = maxFeedBytes,
                 connectTimeout = Duration.ofSeconds(2),
-                requestTimeout = Duration.ofSeconds(5),
+                requestTimeout = requestTimeout,
             ),
         )
 
@@ -103,6 +118,15 @@ class RelayEventServiceTest :
             responses["/news.atom"] = 200 to feed
             val service = service(maxFeedBytes = 100)
             service.refresh()
+            service.getEvents().map { it.id } shouldBe listOf("only")
+        }
+
+        "gives up on a feed whose body stops arriving" {
+            responses["/events.json"] = 200 to curated("only")
+            val service = service(feedPath = "/stalled", requestTimeout = Duration.ofSeconds(1))
+            val start = System.nanoTime()
+            service.refresh()
+            Duration.ofNanos(System.nanoTime() - start).toMillis() shouldBeLessThan 10_000
             service.getEvents().map { it.id } shouldBe listOf("only")
         }
     })
