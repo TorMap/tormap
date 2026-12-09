@@ -53,7 +53,12 @@ object DescriptorParserFuzzer {
                 }
 
                 is RelayExtraInfoDescriptor ->
-                    trafficAggregator.add(descriptor.fingerprint, descriptor.readHistory, descriptor.writeHistory)
+                    trafficAggregator.add(
+                        descriptor.fingerprint,
+                        descriptor.publishedMillis,
+                        descriptor.readHistory,
+                        descriptor.writeHistory,
+                    )
             }
         }
         trafficAggregator.result()

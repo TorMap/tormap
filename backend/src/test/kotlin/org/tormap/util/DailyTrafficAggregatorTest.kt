@@ -18,7 +18,7 @@ class DailyTrafficAggregatorTest :
             DescriptorSourceFactory.createDescriptorParser()
                 .parseDescriptors(text.toByteArray(), File("extra-infos"), "extra-infos")
                 .filterIsInstance<RelayExtraInfoDescriptor>()
-                .forEach { aggregator.add(it.fingerprint, it.readHistory, it.writeHistory) }
+                .forEach { aggregator.add(it.fingerprint, it.publishedMillis, it.readHistory, it.writeHistory) }
             return aggregator.result()
         }
 
@@ -85,9 +85,25 @@ class DailyTrafficAggregatorTest :
                     descriptor(b, "2024-03-06 23:00:00", "write-history 2024-03-06 22:00:00 (86400 s) -5"),
             ).map { it.writtenBytes }.filter { it != 0L }.shouldBeEmpty()
             val aggregator = DailyTrafficAggregator()
-            aggregator.add("not-a-fingerprint", null, null)
-            aggregator.add(null, null, null)
+            aggregator.add("not-a-fingerprint", 0L, null, null)
+            aggregator.add(null, 0L, null, null)
             aggregator.result().shouldBeEmpty()
+        }
+
+        "intervals far from the publication of the descriptor are skipped" {
+            val rows = aggregate(
+                descriptor(
+                    a,
+                    "2024-03-06 23:00:00",
+                    // Daily intervals reaching back to 1901: only the last 14 days before the publication count
+                    "write-history 2024-03-06 22:00:00 (86400 s) " + List(45_000) { "1" }.joinToString(","),
+                    // Ends after the publication: only the interval that ended before it counts
+                    "read-history 2024-03-08 22:00:00 (86400 s) 7,7,7",
+                ),
+            )
+            rows.map { it.day } shouldBe (0L..13L).map { day("2024-02-22").plusDays(it) }
+            rows.sumOf { it.writtenBytes } shouldBe 14L
+            rows.single { it.readBytes > 0 }.run { day to readBytes } shouldBe (day("2024-03-06") to 7L)
         }
 
         "lowercase fingerprints are stored in upper case" {

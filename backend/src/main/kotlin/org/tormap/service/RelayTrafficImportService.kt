@@ -141,7 +141,12 @@ class RelayTrafficImportService(
         descriptors.forEach { descriptor ->
             when (descriptor) {
                 is RelayExtraInfoDescriptor -> {
-                    aggregator.add(descriptor.fingerprint, descriptor.readHistory, descriptor.writeHistory)
+                    aggregator.add(
+                        descriptor.fingerprint,
+                        descriptor.publishedMillis,
+                        descriptor.readHistory,
+                        descriptor.writeHistory,
+                    )
                     processed++
                 }
 
