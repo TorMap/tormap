@@ -51,10 +51,13 @@ enum class DescriptorType {
     ARCHIVE_RELAY_SERVER,
     RECENT_RELAY_CONSENSUS,
     RECENT_RELAY_SERVER,
+    ARCHIVE_RELAY_EXTRA_INFO,
+    RECENT_RELAY_EXTRA_INFO,
 }
 
-fun DescriptorType.isRecent() =
-    this === DescriptorType.RECENT_RELAY_CONSENSUS || this === DescriptorType.RECENT_RELAY_SERVER
+fun DescriptorType.isRecent() = this === DescriptorType.RECENT_RELAY_CONSENSUS ||
+    this === DescriptorType.RECENT_RELAY_SERVER ||
+    this === DescriptorType.RECENT_RELAY_EXTRA_INFO
 
 fun DescriptorType.isRelayServerType() =
     this === DescriptorType.ARCHIVE_RELAY_SERVER || this === DescriptorType.RECENT_RELAY_SERVER

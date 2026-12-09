@@ -1,0 +1,28 @@
+@type extra-info 1.0
+extra-info relayA AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+published 2024-03-06 00:10:00
+write-history 2024-03-05 21:00:00 (86400 s) 100,200,300
+read-history 2024-03-05 21:00:00 (86400 s) 90,190,290
+dirreq-write-history 2024-03-05 21:00:00 (86400 s) 1,2,3
+router-signature
+-----BEGIN SIGNATURE-----
+AAAA
+-----END SIGNATURE-----
+@type extra-info 1.0
+extra-info relayA AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+published 2024-03-07 00:10:00
+write-history 2024-03-06 21:00:00 (86400 s) 200,300,400
+read-history 2024-03-06 21:00:00 (86400 s) 190,290,390
+router-signature
+-----BEGIN SIGNATURE-----
+AAAA
+-----END SIGNATURE-----
+@type extra-info 1.0
+extra-info relayB BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+published 2024-03-06 00:10:00
+write-history 2024-03-05 01:00:00 (900 s) 10,20,30,40
+read-history 2024-03-05 01:00:00 (900 s) 1,2,3,4
+router-signature
+-----BEGIN SIGNATURE-----
+AAAA
+-----END SIGNATURE-----
