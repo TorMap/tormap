@@ -6,9 +6,8 @@ import {enCA} from "date-fns/locale";
 import {FunctionComponent, useState} from "react";
 
 import {useDate} from "../../context/date-context";
-import {useDataCacheState} from "../../pwa/data-cache";
-import {useOffline} from "../../util/online";
 import {playbackDayAtom} from "./playback-atoms";
+import {useSelectableDays} from "./selectable-days";
 
 interface Props {
     /**
@@ -23,13 +22,7 @@ export const ResponsiveDatePicker: FunctionComponent<Props> = ({largeScreen}) =>
     // While the timeline plays as a video, the field follows the shown day
     const playbackDay = useAtomValue(playbackDayAtom)
     const selectedDate = playbackDay ?? committedDate
-    // Offline, only days that were saved for offline use can be loaded
-    const offline = useOffline()
-    const [dataCache] = useDataCacheState(offline)
-    const offlineDays = offline && dataCache?.enabled ? new Set(dataCache.dates) : undefined
-
-    const firstAvailableDate = selectedDate ? parseISO(availableDays[0]) : undefined
-    const lastAvailableDate = selectedDate ? parseISO(availableDays[availableDays.length - 1]) : undefined
+    const {minDate, maxDate, shouldDisableDate} = useSelectableDays()
 
     // The field keeps what the user is typing. Intermediate values (e.g. a new year while typing a full date)
     // are often not available days and must not be reverted by the controlled value.
@@ -79,12 +72,9 @@ export const ResponsiveDatePicker: FunctionComponent<Props> = ({largeScreen}) =>
                 }}
                 onChange={handleDateChange}
                 onAccept={handleDateChange}
-                minDate={firstAvailableDate}
-                maxDate={lastAvailableDate}
-                shouldDisableDate={(date) => {
-                    const day = format(date, "yyyy-MM-dd")
-                    return !availableDays.includes(day) || (offlineDays !== undefined && !offlineDays.has(day))
-                }}
+                minDate={minDate}
+                maxDate={maxDate}
+                shouldDisableDate={shouldDisableDate}
                 views={["year", "month", "day"]}
             />
         </LocalizationProvider>

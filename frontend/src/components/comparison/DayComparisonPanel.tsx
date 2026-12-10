@@ -32,6 +32,7 @@ import {
 } from "../../util/day-comparison";
 import {getFullCountryName} from "../../util/geojson";
 import {backend} from "../../util/util";
+import {useExpandedSections} from "../accordion/expanded-sections";
 import {dayComparisonAtom} from "./day-comparison-atoms";
 
 interface Props {
@@ -52,6 +53,7 @@ export const DayComparisonPanel: FunctionComponent<Props> = ({elevation}) => {
     // App context
     const {selectedDate, availableDays, compareDate, setCompareDate} = useDate()
     const comparison = useAtomValue(dayComparisonAtom)
+    const sectionProps = useExpandedSections()
 
     // The field keeps what the user is typing, like the date field of the selected day
     const [inputValue, setInputValue] = useState<Date | null>(() => compareDate ? parseISO(compareDate) : null)
@@ -75,7 +77,7 @@ export const DayComparisonPanel: FunctionComponent<Props> = ({elevation}) => {
         : []
 
     return (
-        <Accordion elevation={elevation} defaultExpanded={!!compareDate}>
+        <Accordion elevation={elevation} {...sectionProps("day-comparison", !!compareDate)}>
             <AccordionSummary
                 expandIcon={<ExpandMoreIcon/>}
                 aria-controls="day-comparison-content"

@@ -40,6 +40,7 @@ import {openRelaySearchAtom, relaySearchOnMapAtom} from "../dialogs/relay/relay-
 import {countryLayerShownAtom, countryUsageAtom} from "../leaflet/country-usage-atoms";
 import {filteredRelaysAtom, shownRelayCountAtom} from "../leaflet/LeafletLayers";
 import {OfflineDataSettings} from "./OfflineDataSettings";
+import {useExpandedSections} from "./expanded-sections";
 import {RelayTypeColorInput} from "./RelayTypeColorInput";
 import {metricAvailable, SizeMetric, sizeMetricOptions} from "../../util/relay-metrics";
 import {prefersReducedMotion, trafficAnimationBasisAtom} from "../leaflet/TrafficAnimationLayer";
@@ -146,6 +147,9 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
     const setFamilySelection = useSetAtom(familySelectionAtom)
     const setAutonomousSystemSelection = useSetAtom(autonomousSystemSelectionAtom)
 
+    // Opened and closed sections stay that way, also after a reload
+    const sectionProps = useExpandedSections()
+
     // Util
     const nameOfSetting = nameOfFactory<Settings>()
     const {ariaKeyShortcuts, keys: shortcutKeys} = searchShortcut()
@@ -240,7 +244,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     {shownRelayTypes.length > 0 ? `Only ${shownRelayTypes.map(type => RelayTypeLabel[type]).join(", ")}` : "No relay types"}
                     : {shownRelayCount.shown}/{shownRelayCount.total} relays
                 </RelayLimitInfo>}
-            <Accordion elevation={elevation} defaultExpanded>
+            <Accordion elevation={elevation} {...sectionProps("traffic-animation", true)}>
                 <AccordionSummary
                     expandIcon={<ExpandMoreIcon/>}
                     aria-controls="traffic-animation-content"
@@ -291,7 +295,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                         </Tooltip>}
                 </AccordionDetails>
             </Accordion>
-            <Accordion elevation={elevation} defaultExpanded>
+            <Accordion elevation={elevation} {...sectionProps("group-relays", true)}>
                 <AccordionSummary
                     expandIcon={<ExpandMoreIcon/>}
                     aria-controls="group-relays-content"
@@ -321,7 +325,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     </FormGroup>
                 </AccordionDetails>
             </Accordion>
-            <Accordion elevation={elevation}>
+            <Accordion elevation={elevation} {...sectionProps("consensus-weight")}>
                 <AccordionSummary
                     expandIcon={<ExpandMoreIcon/>}
                     aria-controls="consensus-weight-content"
@@ -389,7 +393,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     </FormGroup>
                 </AccordionDetails>
             </Accordion>
-            <Accordion elevation={elevation}>
+            <Accordion elevation={elevation} {...sectionProps("country-usage")}>
                 <AccordionSummary
                     expandIcon={<ExpandMoreIcon/>}
                     aria-controls="country-usage-content"
@@ -466,7 +470,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     </Box>
                 </AccordionDetails>
             </Accordion>
-            <Accordion elevation={elevation} defaultExpanded>
+            <Accordion elevation={elevation} {...sectionProps("relay-types", true)}>
                 <AccordionSummary
                     expandIcon={<ExpandMoreIcon/>}
                     aria-controls="relay-types-content"
@@ -511,7 +515,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     }
                 </AccordionDetails>
             </Accordion>
-            <Accordion elevation={elevation}>
+            <Accordion elevation={elevation} {...sectionProps("relay-flags")}>
                 <AccordionSummary
                     expandIcon={<ExpandMoreIcon/>}
                     aria-controls="relay-flags-content"

@@ -26,6 +26,7 @@ import {
 import {RelayType} from "../../types/relay";
 import {getFullCountryName} from "../../util/geojson";
 import {formatBandwidth, formatBytes} from "../../util/relay-metrics";
+import {useExpandedSections} from "./expanded-sections";
 
 interface Props {
     /**
@@ -47,6 +48,7 @@ export const MapStats: FunctionComponent<Props> = ({defaultExpanded, elevation})
     // App context
     const {settings} = useSettings()
     const {statistics} = useStatistics()
+    const sectionProps = useExpandedSections()
 
     // Construct the stats rows to display
     const rows: StatsRow[] = [
@@ -82,7 +84,7 @@ export const MapStats: FunctionComponent<Props> = ({defaultExpanded, elevation})
 
     return (
         <>
-            <Accordion defaultExpanded={defaultExpanded} elevation={elevation}>
+            <Accordion {...sectionProps("map-stats", defaultExpanded)} elevation={elevation}>
                 <AccordionSummary
                     expandIcon={defaultExpanded ? <ExpandLessIcon/> : <ExpandMoreIcon/>}
                     aria-controls="map-stats-content"
