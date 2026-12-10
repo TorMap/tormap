@@ -44,6 +44,11 @@ import {RelayTypeColorInput} from "./RelayTypeColorInput";
 import {metricAvailable, SizeMetric, sizeMetricOptions} from "../../util/relay-metrics";
 import {prefersReducedMotion, trafficAnimationBasisAtom} from "../leaflet/TrafficAnimationLayer";
 
+const circuitsPerSecondLabel = (circuitsPerSecond: number): string => {
+    const rounded = Math.round(circuitsPerSecond)
+    return `${rounded} ${rounded === 1 ? "circuit" : "circuits"} per second`
+}
+
 interface Props {
     elevation: number
 }
@@ -238,6 +243,57 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
             <Accordion elevation={elevation} defaultExpanded>
                 <AccordionSummary
                     expandIcon={<ExpandMoreIcon/>}
+                    aria-controls="traffic-animation-content"
+                    id="traffic-animation-header"
+                >
+                    <Typography className={"heading"}>Traffic animation</Typography>
+                </AccordionSummary>
+                <AccordionDetails sx={detailsSx}>
+                    <FormGroup>
+                        <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between"}}>
+                            <Tooltip
+                                title={reducedMotion
+                                    ? "Off, because your device asks for reduced motion."
+                                    : "A simulation, not real connections: circuits are built like Tor clients do, from the consensus weights of the day. Clients start in countries by the estimated Tor users, and the number of circuits follows the traffic relays reported (one circuit per second for each GB/s)."}
+                                placement={"left"}
+                                enterDelay={tooltipTimeDelay}
+                                describeChild
+                            >
+                                <FormControlLabel
+                                    control={<Switch checked={settings.showTrafficAnimation} onChange={changeSettings}
+                                                     disabled={reducedMotion}/>}
+                                    label={"Simulate traffic"}
+                                    name={nameOfSetting("showTrafficAnimation")}
+                                />
+                            </Tooltip>
+                            {TrafficAnimationIcon}
+                        </Box>
+                    </FormGroup>
+                    {settings.showTrafficAnimation && trafficAnimationBasis &&
+                        <Tooltip
+                            title={[
+                                trafficAnimationBasis.measuredTraffic
+                                    ? "Scaled by the traffic relays reported for this day."
+                                    : "Scaled by the observed bandwidth, because this day has no reported traffic.",
+                                trafficAnimationBasis.bandwidthWeights
+                                    ? "Relays are picked by consensus and bandwidth weights."
+                                    : "This day has no bandwidth weights, only consensus weights are used.",
+                                trafficAnimationBasis.userEstimates
+                                    ? "Clients start in countries by the estimated Tor users."
+                                    : "Without user estimates, clients start in countries with relays.",
+                            ].join(" ")}
+                            placement={"left"}
+                            enterDelay={tooltipTimeDelay}
+                        >
+                            <Typography variant="body2" sx={{mt: 1}} tabIndex={0}>
+                                {circuitsPerSecondLabel(trafficAnimationBasis.circuitsPerSecond)}
+                            </Typography>
+                        </Tooltip>}
+                </AccordionDetails>
+            </Accordion>
+            <Accordion elevation={elevation} defaultExpanded>
+                <AccordionSummary
+                    expandIcon={<ExpandMoreIcon/>}
                     aria-controls="group-relays-content"
                     id="group-relays-header"
                 >
@@ -408,57 +464,6 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                             label={"Population data by the World Bank"}
                         />}
                     </Box>
-                </AccordionDetails>
-            </Accordion>
-            <Accordion elevation={elevation}>
-                <AccordionSummary
-                    expandIcon={<ExpandMoreIcon/>}
-                    aria-controls="traffic-animation-content"
-                    id="traffic-animation-header"
-                >
-                    <Typography className={"heading"}>Traffic animation</Typography>
-                </AccordionSummary>
-                <AccordionDetails sx={detailsSx}>
-                    <FormGroup>
-                        <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between"}}>
-                            <Tooltip
-                                title={reducedMotion
-                                    ? "Off, because your device asks for reduced motion."
-                                    : "A simulation, not real connections: circuits are built like Tor clients do, from the consensus weights of the day. Clients start in countries by the estimated Tor users, and the number of circuits follows the traffic relays reported (one circuit per second for each GB/s)."}
-                                placement={"left"}
-                                enterDelay={tooltipTimeDelay}
-                                describeChild
-                            >
-                                <FormControlLabel
-                                    control={<Switch checked={settings.showTrafficAnimation} onChange={changeSettings}
-                                                     disabled={reducedMotion}/>}
-                                    label={"Simulate traffic"}
-                                    name={nameOfSetting("showTrafficAnimation")}
-                                />
-                            </Tooltip>
-                            {TrafficAnimationIcon}
-                        </Box>
-                    </FormGroup>
-                    {settings.showTrafficAnimation && trafficAnimationBasis &&
-                        <Tooltip
-                            title={[
-                                trafficAnimationBasis.measuredTraffic
-                                    ? "Scaled by the traffic relays reported for this day."
-                                    : "Scaled by the observed bandwidth, because this day has no reported traffic.",
-                                trafficAnimationBasis.bandwidthWeights
-                                    ? "Relays are picked by consensus and bandwidth weights."
-                                    : "This day has no bandwidth weights, only consensus weights are used.",
-                                trafficAnimationBasis.userEstimates
-                                    ? "Clients start in countries by the estimated Tor users."
-                                    : "Without user estimates, clients start in countries with relays.",
-                            ].join(" ")}
-                            placement={"left"}
-                            enterDelay={tooltipTimeDelay}
-                        >
-                            <Typography variant="body2" sx={{mt: 1}} tabIndex={0}>
-                                {Math.round(trafficAnimationBasis.circuitsPerSecond)} circuits per second
-                            </Typography>
-                        </Tooltip>}
                 </AccordionDetails>
             </Accordion>
             <Accordion elevation={elevation} defaultExpanded>

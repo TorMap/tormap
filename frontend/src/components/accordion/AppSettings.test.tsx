@@ -417,7 +417,10 @@ describe("AppSettings relay size and traffic animation", () => {
 
     it("turns the simulated traffic on and says that it is a simulation", async () => {
         await renderWithProviders(<><AppSettings elevation={0}/><SizeState/></>)
-        await page.getByRole("button", {name: "Traffic animation"}).click()
+        // The section is the first one and open, the switch is off
+        expect(document.querySelector(".heading")?.textContent).toBe("Traffic animation")
+        await expect.element(page.getByRole("button", {name: "Traffic animation"})).toHaveAttribute("aria-expanded", "true")
+        await expect.element(page.getByRole("switch", {name: "Simulate traffic"})).not.toBeChecked()
         // The explanation is in the tooltip, not in the panel
         await expect.element(page.getByText(/A simulation, not real connections/)).not.toBeInTheDocument()
         await page.getByRole("switch", {name: "Simulate traffic"}).hover()

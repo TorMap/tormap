@@ -10,6 +10,7 @@ import {renderWithProviders} from "../../test/render";
 import {RelayFlag} from "../../types/relay";
 import {playingAtom} from "../date/playback-atoms";
 import {MapContainer} from "./map";
+import {TrafficAnimationHint} from "./TrafficAnimationHint";
 import {TrafficAnimationLayer, trafficAnimationBasisAtom} from "./TrafficAnimationLayer";
 
 const Day: FunctionComponent<{ day: string }> = ({day}) => {
@@ -44,6 +45,7 @@ const renderLayer = (enabled: boolean, playing = false) => renderWithProviders(
             <TrafficAnimationLayer relays={relays}/>
         </MapContainer>
         <Basis/>
+        <TrafficAnimationHint/>
     </>,
     {settings: {showTrafficAnimation: enabled}}
 )
@@ -56,6 +58,7 @@ describe("TrafficAnimationLayer", () => {
         await expect.element(page.getByRole("status", {name: "basis"})).toHaveTextContent("none")
         expect(mockBackend.requested).toEqual([])
         expect(canvas()).toBeNull()
+        expect(page.getByText("Simulated, not live").query()).toBeNull()
     })
 
     it("animates circuits based on the bandwidth weights, user estimates and traffic of the day", async () => {
@@ -65,6 +68,8 @@ describe("TrafficAnimationLayer", () => {
         await expect.element(page.getByRole("status", {name: "basis"}))
             .toHaveTextContent('{"bandwidthWeights":true,"userEstimates":true,"measuredTraffic":true,"circuitsPerSecond":1}')
         expect(canvas()).not.toBeNull()
+        // The map says that the animation is a simulation
+        await expect.element(page.getByText("Simulated, not live")).toBeVisible()
     })
 
     it("falls back to consensus weights and countries with relays on early days", async () => {

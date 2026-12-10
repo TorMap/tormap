@@ -9,6 +9,7 @@ import {monthOfDay} from "../../util/api-v1";
 import {preloadDayRelays} from "../../util/day-relays";
 import {nextPlaybackStep, playbackSteps, upcomingPlaybackDays} from "../../util/playback";
 import {preloadTimelineMonth} from "../../util/timeline-months";
+import {TrafficAnimationHint} from "../leaflet/TrafficAnimationHint";
 import {playbackDayAtom, playbackStepAtom, playingAtom} from "./playback-atoms";
 
 interface Props {
@@ -77,6 +78,8 @@ export const PlaybackControls: FunctionComponent<Props> = ({showDay = false}) =>
                     {stepEntry.label}
                 </Button>
             </Tooltip>
+            {/* Small screens have no room in this row, they show the hint above it */}
+            {!showDay && <TrafficAnimationHint/>}
         </Box>
     )
 }
