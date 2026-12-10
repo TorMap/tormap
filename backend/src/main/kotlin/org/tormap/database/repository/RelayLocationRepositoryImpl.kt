@@ -10,6 +10,18 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
+ * Relays at a rounded location with a type on a day, see [RelayLocationRepositoryImpl.findTimelineLocations]
+ */
+interface TimelineLocation {
+    val latitude: BigDecimal
+    val longitude: BigDecimal
+
+    /** 0 other, 1 guard, 2 exit */
+    val type: Int
+    val day: LocalDate
+}
+
+/**
  * A relay at a location with a type, and the days of a month it was there, see [RelayLocationRepositoryImpl.findTimelineEntries]
  */
 interface TimelineEntry {
@@ -85,6 +97,21 @@ interface RelayLocationRepositoryImpl : RelayLocationRepository {
             ") AS t GROUP BY fingerprint, latitude, longitude, type ORDER BY fingerprint, latitude, longitude, type",
     )
     fun findTimelineEntries(from: LocalDate, to: LocalDate): List<TimelineEntry>
+
+    /**
+     * The rounded locations and types of relays on each of [days]. Relays at the same rounded location with the same
+     * type are merged. Flags are matched like in [findDailyRelayCounts].
+     */
+    @Query(
+        nativeQuery = true,
+        value = "SELECT latitude, longitude, type, day FROM (" +
+            "SELECT day, round(latitude, 2) AS latitude, round(longitude, 2) AS longitude, " +
+            "CASE WHEN concat(', ', flags, ', ') LIKE '%, 5, %' THEN 2 " +
+            "WHEN concat(', ', flags, ', ') LIKE '%, 7, %' THEN 1 ELSE 0 END AS type " +
+            "FROM relay_location WHERE day IN (:days)" +
+            ") AS t GROUP BY latitude, longitude, type, day ORDER BY latitude, longitude, type, day",
+    )
+    fun findTimelineLocations(days: Collection<LocalDate>): List<TimelineLocation>
 
     @Query("SELECT DISTINCT fingerprint FROM RelayLocation WHERE day = :day")
     fun findDistinctFingerprintsByDay(day: LocalDate): Set<String>

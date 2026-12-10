@@ -25,6 +25,7 @@ class CacheConfig {
         const val API_V1_FAMILIES_PER_MONTH = "API_V1_FAMILIES_PER_MONTH"
         const val API_V1_TRAFFIC_PER_DAY = "API_V1_TRAFFIC_PER_DAY"
         const val API_V1_TIMELINE_PER_MONTH = "API_V1_TIMELINE_PER_MONTH"
+        const val API_V1_TIMELINE_FRAMES = "API_V1_TIMELINE_FRAMES"
     }
 
     @Bean
@@ -94,6 +95,17 @@ class CacheConfig {
                 // 1 entry ~= 1.5 MB for ~10,000 relays -> 40 entries ~= 60 MB of memory
                 .maximumSize(40)
                 // Recent days get more traffic with each hourly import of extra-info descriptors
+                .expireAfterWrite(Duration.ofHours(1))
+                .recordStats()
+                .build(),
+        )
+        registerCustomCache(
+            API_V1_TIMELINE_FRAMES,
+            Caffeine.newBuilder()
+                // 1 entry ~= 150 KB for ~3,000 locations and types -> 240 entries ~= 36 MB of memory. Covers the
+                // whole history for months (20 years) and weeks (80 quarters), and 140 months for days.
+                .maximumSize(240)
+                // The latest period grows with every import
                 .expireAfterWrite(Duration.ofHours(1))
                 .recordStats()
                 .build(),
