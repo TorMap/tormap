@@ -1,6 +1,6 @@
 import {atom} from "jotai";
 
-import {PlaybackStep} from "../../util/playback";
+import {PlaybackSpeed, playbackSpeeds} from "../../util/playback";
 
 /**
  * Whether the timeline plays, moving the selected day forward on its own
@@ -8,9 +8,14 @@ import {PlaybackStep} from "../../util/playback";
 export const playingAtom = atom(false)
 
 /**
- * How far the timeline moves per step while it plays
+ * How much time the timeline covers per second while it plays, 1 month per second by default
  */
-export const playbackStepAtom = atom<PlaybackStep>("day")
+export const playbackSpeedAtom = atom<PlaybackSpeed>(playbackSpeeds[1])
+
+/**
+ * Whether the video waits for data, e.g. on a slow connection
+ */
+export const playbackBufferingAtom = atom(false)
 
 /**
  * The day the map shows while the timeline plays as a video. The selected day only changes once playback stops, so

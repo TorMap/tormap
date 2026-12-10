@@ -4,33 +4,44 @@ import {FunctionComponent, useEffect, useRef} from "react";
 import {useDate} from "../../context/date-context";
 import {useSettings} from "../../context/settings-context";
 import {RelayType} from "../../types/relay";
-import {monthOfDay} from "../../util/api-v1";
-import {upcomingPlaybackDays} from "../../util/playback";
+import {PlaybackStep, playbackStepOf} from "../../util/playback";
 import {TimelineGlRenderer} from "../../util/timeline-gl";
-import {loadedTimelineMonth, preloadTimelineMonth} from "../../util/timeline-months";
-import {playbackDayAtom, playbackStepAtom, playingAtom, videoPlaybackAtom} from "../date/playback-atoms";
+import {
+    dayNumber,
+    dayOfNumber,
+    loadedTimelineFrames,
+    preloadTimelineFrames,
+    timelinePeriodOf,
+} from "../../util/timeline-frames";
+import {
+    playbackBufferingAtom,
+    playbackDayAtom,
+    playbackSpeedAtom,
+    playingAtom,
+    videoPlaybackAtom,
+} from "../date/playback-atoms";
 import {useMap} from "./map";
 
-/**
- * Frames (days, weeks or months) shown per second while the timeline plays as a video
- */
-export const videoFramesPerSecond = 24
-// How many upcoming frames have their months loaded ahead
-const preloadedFrameCount = videoFramesPerSecond
+// Seconds of video loaded ahead while playing
+const preloadSeconds = 4
+// Seconds of video that must be loaded before the video goes on after waiting for data, so it does not stutter
+const resumeSeconds = 1.5
 // Radius of a relay dot in CSS pixels, about the size of the markers of the full map
 const dotRadius = 2.5
 // Shown while the video plays: the canvas of the video. Hidden: the layers of the full map.
 const playingClass = "timeline-video-playing"
 
-const millisPerDay = 24 * 60 * 60 * 1000
-// Days since 1970-01-01 of a day (YYYY-MM-DD), and back
-const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / millisPerDay)
-const dayOfNumber = (number: number) => new Date(number * millisPerDay).toISOString().slice(0, 10)
-const dayOfMonth = (day: string) => Number(day.slice(8, 10))
+interface Frame {
+    key: string
+    bit: number
+    day: number
+}
 
 /**
- * Plays the timeline like a video: many days per second, drawn with WebGL from the compact monthly data, with
- * relays fading in and out between frames (see TimelineGlRenderer). The selected day only changes when playback stops, then the full map shows
+ * Plays the timeline like a video at a speed in time per second, drawn with WebGL from the compact frames of the
+ * timeline (every day, or the first day of each week or month at faster speeds), with relays fading from one frame to
+ * the next (see TimelineGlRenderer). Data for the next seconds is loaded ahead. If it does not arrive in time, the video
+ * waits (buffering) instead of showing gaps. The selected day only changes when playback stops, then the full map shows
  * that day again. TimelinePlayback decides whether the timeline plays as a video.
  */
 export const TimelineVideoLayer: FunctionComponent = () => {
@@ -42,7 +53,8 @@ export const TimelineVideoLayer: FunctionComponent = () => {
 
     // Atom state
     const [playing, setPlaying] = useAtom(playingAtom)
-    const step = useAtomValue(playbackStepAtom)
+    const speed = useAtomValue(playbackSpeedAtom)
+    const setBuffering = useSetAtom(playbackBufferingAtom)
     const setPlaybackDay = useSetAtom(playbackDayAtom)
     const [videoPlayback, setVideoPlayback] = useAtom(videoPlaybackAtom)
 
@@ -62,11 +74,11 @@ export const TimelineVideoLayer: FunctionComponent = () => {
 
     // Read while drawing, so changing them does not restart the video
     const settingsRef = useRef(settings)
-    const stepRef = useRef(step)
+    const speedRef = useRef(speed)
     useEffect(() => {
         settingsRef.current = settings
-        stepRef.current = step
-    }, [settings, step])
+        speedRef.current = speed
+    }, [settings, speed])
 
     useEffect(() => {
         if (!playing || !videoPlayback || availableDays.length === 0) return
@@ -94,113 +106,163 @@ export const TimelineVideoLayer: FunctionComponent = () => {
         resize()
         map.on("resize", resize)
 
-        // Days with data per month, as bitmask (bit n = day n + 1), so days missing in the archive do not flicker
-        const availableByMonth = new Map<string, number>()
-        availableDays.forEach(day => {
-            const month = monthOfDay(day)
-            availableByMonth.set(month, (availableByMonth.get(month) ?? 0) | 1 << (dayOfMonth(day) - 1))
-        })
+        // The periods with data of each step in ascending order, so gaps in the archive are skipped
+        const periodsByStep = new Map<PlaybackStep, string[]>()
+        const periodsOf = (step: PlaybackStep): string[] => {
+            let periods = periodsByStep.get(step)
+            if (!periods) {
+                periods = [...new Set(availableDays.map(day => timelinePeriodOf(step, day)))]
+                periodsByStep.set(step, periods)
+            }
+            return periods
+        }
+        // The index of the period containing a point in time, or the last one before it
+        const periodIndex = (periods: string[], step: PlaybackStep, time: number) => {
+            const key = timelinePeriodOf(step, dayOfNumber(time))
+            let low = 0
+            let high = periods.length - 1
+            while (low < high) {
+                const middle = Math.ceil((low + high) / 2)
+                if (periods[middle] <= key) low = middle
+                else high = middle - 1
+            }
+            return low
+        }
+        // The frames just before (or at) and after a point in time, undefined while the data of the frame before is not
+        // loaded. `waiting` is set if the data of the frame after is not loaded yet.
+        const neighbors = (step: PlaybackStep, time: number): { previous?: Frame, next?: Frame, waiting?: boolean } | undefined => {
+            const periods = periodsOf(step)
+            const start = periodIndex(periods, step, time)
+            let previous: Frame | undefined
+            for (let i = start; i >= 0 && !previous; i--) {
+                const data = loadedTimelineFrames(periods[i])
+                if (!data) return undefined
+                for (let bit = data.frames.length - 1; bit >= 0; bit--) {
+                    if (data.frames[bit] <= time) {
+                        previous = {key: data.key, bit, day: data.frames[bit]}
+                        break
+                    }
+                }
+            }
+            let next: Frame | undefined
+            for (let i = start; i < periods.length && !next; i++) {
+                const data = loadedTimelineFrames(periods[i])
+                if (!data) return {previous, waiting: true}
+                const bit = data.frames.findIndex(day => day > time)
+                if (bit !== -1) next = {key: data.key, bit, day: data.frames[bit]}
+            }
+            return {previous, next}
+        }
+        // Whether the data from a point in time to a later one is loaded
+        const loadedUntil = (step: PlaybackStep, from: number, to: number) => {
+            const periods = periodsOf(step)
+            for (let i = periodIndex(periods, step, from); i < periods.length; i++) {
+                if (!loadedTimelineFrames(periods[i])) return false
+                if (i === periods.length - 1 || periods[i + 1] > timelinePeriodOf(step, dayOfNumber(to))) return true
+            }
+            return true
+        }
+        const preload = (step: PlaybackStep, from: number, to: number) => {
+            const periods = periodsOf(step)
+            const last = timelinePeriodOf(step, dayOfNumber(to))
+            for (let i = periodIndex(periods, step, from); i < periods.length && periods[i] <= last; i++) {
+                preloadTimelineFrames(periods[i])
+            }
+        }
 
-        // The video moves from day `from` to day `to`, `progress` (0 to 1) of the way
-        const lastIndex = availableDays.length - 1
-        const selectedIndex = selectedDate ? availableDays.indexOf(selectedDate) : -1
-        let from = selectedIndex === -1 || selectedIndex === lastIndex ? 0 : selectedIndex
-        let to: number | undefined = upcomingPlaybackDays(availableDays, from, stepRef.current, 1)[0]
-        let progress = 0
+        const firstDay = dayNumber(availableDays[0])
+        const lastDay = dayNumber(availableDays[availableDays.length - 1])
+        const latest = availableDays[availableDays.length - 1]
+        let time = !selectedDate || selectedDate === latest || !availableDays.includes(selectedDate)
+            ? firstDay
+            : dayNumber(selectedDate)
+        let buffering = false
         let previousTime: number | undefined
         let frame = 0
         startDay.current = selectedDate
         userPickedDay.current = false
-        shownDay.current = availableDays[from]
-        setPlaybackDay(availableDays[from])
-
-        // Months whose days are within the time window around the days from `fromDay` to `toDay`
-        const monthsAround = (fromDay: string, toDay: string, window: number): string[] => {
-            const months: string[] = []
-            for (let number = dayNumber(fromDay) - Math.ceil(window); number <= dayNumber(toDay) + Math.ceil(window); number++) {
-                const month = monthOfDay(dayOfNumber(number))
-                if (availableByMonth.has(month) && !months.includes(month)) months.push(month)
-            }
-            return months
+        const show = (day: string) => {
+            if (shownDay.current === day) return
+            shownDay.current = day
+            setPlaybackDay(day)
         }
-        // Relays fade over about one frame, and over at least a day
-        const windowOf = (fromIndex: number, toIndex: number | undefined) => toIndex === undefined
-            ? 1
-            : Math.max(1, (dayNumber(availableDays[toIndex]) - dayNumber(availableDays[fromIndex])) * 1.25)
-
-        const preload = () => {
-            const upcoming = upcomingPlaybackDays(availableDays, from, stepRef.current, preloadedFrameCount)
-            const last = upcoming.length > 0 ? upcoming[upcoming.length - 1] : from
-            monthsAround(availableDays[from], availableDays[last], windowOf(from, to)).forEach(preloadTimelineMonth)
-        }
-        preload()
-
-        const uploaded = (month: string): boolean => {
-            if (renderer.has(month)) return true
-            const data = loadedTimelineMonth(month)
-            if (!data) return false
-            renderer.upload(month, data)
-            return true
+        show(dayOfNumber(time))
+        const setWaiting = (waiting: boolean) => {
+            if (buffering === waiting) return
+            buffering = waiting
+            setBuffering(waiting)
         }
 
-        const render = (time: number) => {
+        const render = (now: number) => {
             frame = requestAnimationFrame(render)
-            const elapsed = previousTime === undefined ? 0 : Math.min(time - previousTime, 250)
-            previousTime = time
+            const elapsed = previousTime === undefined ? 0 : Math.min(now - previousTime, 250)
+            previousTime = now
+            const speed = speedRef.current
+            const step = playbackStepOf(speed)
+            preload(step, time, time + speed.daysPerSecond * preloadSeconds)
 
-            // Only move on once the data around both days is loaded, so the video waits instead of showing gaps
-            const ready = (fromIndex: number, toIndex: number | undefined) =>
-                monthsAround(availableDays[fromIndex], availableDays[toIndex ?? fromIndex], windowOf(fromIndex, toIndex))
-                    .every(uploaded)
-            if (ready(from, to)) {
-                progress += elapsed * videoFramesPerSecond / 1000
-                while (progress >= 1 && to !== undefined) {
-                    const next = upcomingPlaybackDays(availableDays, to, stepRef.current, 1)[0]
-                    if (!ready(to, next)) {
-                        progress = 1
-                        break
-                    }
-                    from = to
-                    to = next
-                    progress -= 1
-                    shownDay.current = availableDays[from]
-                    setPlaybackDay(availableDays[from])
-                    preload()
+            // After waiting, the video only goes on once the next moments are loaded, so it does not stop again
+            if (buffering && loadedUntil(step, time, time + speed.daysPerSecond * resumeSeconds)) setWaiting(false)
+            let around = neighbors(step, time)
+            if (!buffering && around) {
+                let nextTime = Math.min(time + elapsed * speed.daysPerSecond / 1000, lastDay)
+                let nextAround = neighbors(step, nextTime)
+                if (nextAround?.waiting) {
+                    // Goes on up to the last frame with data, then waits for the next one
+                    nextTime = Math.max(time, Math.min(nextTime, nextAround.previous?.day ?? time))
+                    nextAround = neighbors(step, nextTime)
+                    setWaiting(true)
                 }
-                if (to === undefined) {
+                if (nextAround) {
+                    time = nextTime
+                    around = nextAround
+                } else {
+                    setWaiting(true)
+                }
+            } else if (!around) {
+                setWaiting(true)
+            }
+
+            if (around) {
+                const {previous, next} = around
+                const weights = new Map<string, Float32Array>()
+                const weigh = (entry: Frame, weight: number) => {
+                    const values = weights.get(entry.key) ?? new Float32Array(32)
+                    values[entry.bit] += weight
+                    weights.set(entry.key, values)
+                }
+                if (previous && next && time > previous.day) {
+                    const progress = (time - previous.day) / (next.day - previous.day)
+                    weigh(previous, 1 - progress)
+                    weigh(next, progress)
+                } else if (previous ?? next) {
+                    weigh((previous ?? next)!, 1)
+                }
+                if (previous) show(dayOfNumber(previous.day))
+                const chunks = [...weights.entries()].filter(([key]) => {
+                    if (renderer.has(key)) return true
+                    const data = loadedTimelineFrames(key)
+                    if (data) renderer.upload(key, data)
+                    return data !== undefined
+                }).map(([key, values]) => ({key, weights: values}))
+                const zoom = map.getZoom()
+                const scale = 256 * Math.pow(2, zoom)
+                const origin = map.project(map.containerPointToLatLng([0, 0]), zoom)
+                const {relayTypeColors, showRelayTypes} = settingsRef.current
+                renderer.draw({
+                    chunks,
+                    originX: origin.x / scale,
+                    originY: origin.y / scale,
+                    scale,
+                    colors: [relayTypeColors[RelayType.Other], relayTypeColors[RelayType.Guard], relayTypeColors[RelayType.Exit]],
+                    visible: [showRelayTypes[RelayType.Other], showRelayTypes[RelayType.Guard], showRelayTypes[RelayType.Exit]],
+                })
+                if (time >= lastDay) {
                     // The latest day is reached
-                    progress = 0
+                    show(latest)
                     setPlaying(false)
                 }
             }
-
-            const window = windowOf(from, to)
-            const now = dayNumber(availableDays[from]) +
-                (to === undefined ? 0 : Math.min(progress, 1) * (dayNumber(availableDays[to]) - dayNumber(availableDays[from])))
-            let weightSum = 0
-            const chunks = monthsAround(availableDays[from], availableDays[from], window + 1).filter(uploaded).map(month => {
-                const first = dayNumber(`${month}-01`)
-                const available = availableByMonth.get(month) ?? 0
-                for (let day = 0; day < 31; day++) {
-                    const distance = Math.abs(first + day - now)
-                    if (distance < window && (available & 1 << day) !== 0) weightSum += 1 - distance / window
-                }
-                return {key: month, time: now - first, available}
-            })
-            const zoom = map.getZoom()
-            const scale = 256 * Math.pow(2, zoom)
-            const origin = map.project(map.containerPointToLatLng([0, 0]), zoom)
-            const {relayTypeColors, showRelayTypes} = settingsRef.current
-            renderer.draw({
-                chunks,
-                window,
-                weightSum,
-                originX: origin.x / scale,
-                originY: origin.y / scale,
-                scale,
-                colors: [relayTypeColors[RelayType.Other], relayTypeColors[RelayType.Guard], relayTypeColors[RelayType.Exit]],
-                visible: [showRelayTypes[RelayType.Other], showRelayTypes[RelayType.Guard], showRelayTypes[RelayType.Exit]],
-            })
         }
         frame = requestAnimationFrame(render)
 
@@ -211,6 +273,7 @@ export const TimelineVideoLayer: FunctionComponent = () => {
             canvas.remove()
             container.classList.remove(playingClass)
             startDay.current = undefined
+            setBuffering(false)
             setPlaybackDay(undefined)
             // Paused or at the end: the full map shows the day the video stopped at
             if (!userPickedDay.current && shownDay.current) setSelectedDate(shownDay.current)
@@ -218,7 +281,7 @@ export const TimelineVideoLayer: FunctionComponent = () => {
         }
         // The selected day is read when the video starts, later changes stop it (see above)
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [availableDays, map, playing, setPlaybackDay, setPlaying, setSelectedDate, setVideoPlayback, videoPlayback])
+    }, [availableDays, map, playing, setBuffering, setPlaybackDay, setPlaying, setSelectedDate, setVideoPlayback, videoPlayback])
 
     return null
 }

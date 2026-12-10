@@ -6,20 +6,40 @@ import {addDays, addMonths, format, parseISO} from "date-fns";
 export type PlaybackStep = "day" | "week" | "month"
 
 /**
- * The steps in the order the speed button cycles through them, with their short label and accessible name
+ * A playback speed: how much time the timeline covers per second while it plays as a video
  */
-export const playbackSteps: { step: PlaybackStep, label: string, name: string }[] = [
-    {step: "day", label: "1d", name: "1 day per step"},
-    {step: "week", label: "1w", name: "1 week per step"},
-    {step: "month", label: "1m", name: "1 month per step"},
+export interface PlaybackSpeed {
+    /** Short label of the speed button */
+    label: string
+    /** Accessible name */
+    name: string
+    daysPerSecond: number
+}
+
+/**
+ * The speeds in the order the speed button cycles through them
+ */
+export const playbackSpeeds: PlaybackSpeed[] = [
+    {label: "1w/s", name: "1 week per second", daysPerSecond: 7},
+    {label: "1m/s", name: "1 month per second", daysPerSecond: 365.25 / 12},
+    {label: "6m/s", name: "6 months per second", daysPerSecond: 365.25 / 2},
+    {label: "2y/s", name: "2 years per second", daysPerSecond: 365.25 * 2},
 ]
 
 /**
- * The step after the given one, wrapping around to the first
+ * The speed after the given one, wrapping around to the first
  */
-export const nextPlaybackStep = (step: PlaybackStep): PlaybackStep => {
-    const index = playbackSteps.findIndex(entry => entry.step === step)
-    return playbackSteps[(index + 1) % playbackSteps.length].step
+export const nextPlaybackSpeed = (speed: PlaybackSpeed): PlaybackSpeed =>
+    playbackSpeeds[(playbackSpeeds.indexOf(speed) + 1) % playbackSpeeds.length]
+
+/**
+ * The frames a speed plays: the finest step that needs at most about 30 frames per second, so slow speeds show every
+ * day and fast ones download only a day per week or month. Day by day playback (the fallback) moves by the same step.
+ */
+export const playbackStepOf = (speed: PlaybackSpeed): PlaybackStep => {
+    if (speed.daysPerSecond <= 32) return "day"
+    if (speed.daysPerSecond <= 7 * 32) return "week"
+    return "month"
 }
 
 const addStep = (day: string, step: PlaybackStep): string => {

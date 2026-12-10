@@ -3,11 +3,10 @@ import {useAtom, useAtomValue} from "jotai";
 import {FunctionComponent, useEffect, useRef} from "react";
 
 import {useDate} from "../../context/date-context";
-import {monthOfDay} from "../../util/api-v1";
 import {loadDayRelays, loadedDayRelays, preloadDayRelays} from "../../util/day-relays";
-import {loadTimelineMonth} from "../../util/timeline-months";
-import {upcomingPlaybackDays} from "../../util/playback";
-import {playbackStepAtom, playingAtom, videoPlaybackAtom} from "./playback-atoms";
+import {playbackStepOf, upcomingPlaybackDays} from "../../util/playback";
+import {loadTimelineFrames, timelinePeriodOf} from "../../util/timeline-frames";
+import {playbackSpeedAtom, playingAtom, videoPlaybackAtom} from "./playback-atoms";
 
 /**
  * Time each day is shown while the timeline plays
@@ -34,7 +33,8 @@ export const TimelinePlayback: FunctionComponent = () => {
 
     // Atom state
     const [playing, setPlaying] = useAtom(playingAtom)
-    const step = useAtomValue(playbackStepAtom)
+    // Day by day playback moves as far per step as the video does per frame
+    const step = playbackStepOf(useAtomValue(playbackSpeedAtom))
     // Plays day by day only if the timeline can not play as a video (see TimelineVideoLayer)
     const [videoPlayback, setVideoPlayback] = useAtom(videoPlaybackAtom)
 
@@ -44,7 +44,7 @@ export const TimelinePlayback: FunctionComponent = () => {
     const playedDay = useRef<string | undefined>(undefined)
     const latestSelectedDate = useRef(selectedDate)
 
-    // Decides how to play once playback starts: as a video if the month to start from can be loaded, otherwise (older
+    // Decides how to play once playback starts: as a video if the frames to start from can be loaded, otherwise (older
     // backend, offline) or if the user prefers reduced motion, day by day
     useEffect(() => {
         if (!playing) {
@@ -61,14 +61,14 @@ export const TimelinePlayback: FunctionComponent = () => {
         const startDay = !latestSelectedDate.current || latestSelectedDate.current === latest
             ? availableDays[0]
             : latestSelectedDate.current
-        loadTimelineMonth(monthOfDay(startDay)).then(
+        loadTimelineFrames(timelinePeriodOf(step, startDay)).then(
             () => active && setVideoPlayback(true),
             () => active && setVideoPlayback(false),
         )
         return () => {
             active = false
         }
-    }, [availableDays, playing, reducedMotion, setVideoPlayback, videoPlayback])
+    }, [availableDays, playing, reducedMotion, setVideoPlayback, step, videoPlayback])
 
     useEffect(() => {
         latestSelectedDate.current = selectedDate
