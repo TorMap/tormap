@@ -157,8 +157,8 @@ Relay data is public by design, so confidentiality of relay data is not an asset
   entries are stored untruncated. Traffic histories count only for intervals that end between 14 days before and 1 hour
   after the descriptor was published, with at most 1 Tbit/s, so a relay can not add traffic to days far from its
   descriptors or overflow a daily sum.
-- Tor Metrics import: one fixed configured URL (http(s) only, no redirects), connect and request timeouts, at most
-  128 MB read per response, every line validated (strict date, `[a-z]{2}` country, bounded numbers, no future dates),
+- Tor Metrics import: one fixed configured URL (http(s) only, no redirects), connect and request timeouts, a
+  30 minute deadline for reading and storing the body (`DeadlineInputStream`), at most 128 MB read per response, every line validated (strict date, `[a-z]{2}` country, bounded numbers, no future dates),
   bound parameters only. The API serves the stored rows for a validated `LocalDate`, cached per day with a bounded cache.
 - Relay events: two fixed configured URLs (http(s) only, no redirects), connect and request timeouts, a deadline for
   reading the body (`DeadlineInputStream` closes a stalled download), at most 1 MB

@@ -39,6 +39,8 @@ usage-statistics:
     maxDownloadBytes: 134217728
     connectTimeout: 10s
     requestTimeout: 5m
+    # Reading and storing the body, the first import of the complete history takes a few minutes
+    downloadTimeout: 30m
     refreshOverlapDays: 14
 relay-events:
     # The curated list on the default branch (data/events.json), loaded once a day. The image contains a copy as fallback.

@@ -2,6 +2,7 @@ package org.tormap.service
 
 import com.sun.net.httpserver.HttpServer
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.springframework.boot.test.context.SpringBootTest
@@ -15,6 +16,7 @@ import java.net.InetSocketAddress
 import java.time.Duration
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -30,6 +32,15 @@ class CountryUsageServiceTest(
 
     // A local stand-in for Tor Metrics
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        // A server that sends the headers and the start of the CSV, then stops sending
+        createContext("/stalled") { exchange ->
+            exchange.sendResponseHeaders(200, 0)
+            val start = "date,country,users,lower,upper,frac\n2024-03-04,de,100,80,120,60\n"
+            exchange.responseBody.write(start.toByteArray())
+            exchange.responseBody.flush()
+            Thread.sleep(30_000)
+            exchange.close()
+        }
         createContext("/") { exchange ->
             requestedUris.add(exchange.requestURI.toString())
             val target = redirectTo
@@ -43,17 +54,24 @@ class CountryUsageServiceTest(
             }
             exchange.close()
         }
+        executor = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
         start()
     }
     val baseUrl = "http://127.0.0.1:${server.address.port}"
 
-    fun service(maxDownloadBytes: Long = 10_000_000, url: String = baseUrl) = CountryUsageService(
+    fun service(
+        maxDownloadBytes: Long = 10_000_000,
+        url: String = baseUrl,
+        relayUsersPath: String = "/userstats-relay-country.csv",
+        downloadTimeout: Duration = Duration.ofSeconds(5),
+    ) = CountryUsageService(
         UsageStatisticsConfig(
             baseUrl = url,
-            relayUsersPath = "/userstats-relay-country.csv",
+            relayUsersPath = relayUsersPath,
             maxDownloadBytes = maxDownloadBytes,
             connectTimeout = Duration.ofSeconds(2),
             requestTimeout = Duration.ofSeconds(5),
+            downloadTimeout = downloadTimeout,
             refreshOverlapDays = 14,
         ),
         countryUsageRepository,
@@ -140,5 +158,11 @@ class CountryUsageServiceTest(
         service(url = "file:///etc").refresh() shouldBe 0
         service(url = "http://").refresh() shouldBe 0
         requestedUris shouldBe emptyList()
+    }
+
+    "gives up on a download whose body stops arriving" {
+        val start = System.nanoTime()
+        service(relayUsersPath = "/stalled", downloadTimeout = Duration.ofSeconds(1)).refresh() shouldBe 0
+        Duration.ofNanos(System.nanoTime() - start).toMillis() shouldBeLessThan 10_000
     }
 })
