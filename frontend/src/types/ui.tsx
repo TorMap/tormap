@@ -17,6 +17,7 @@ export enum SnackbarMessage {
     CountryStatisticsUnavailable = "The population per country is currently not available.",
     CountryBordersFailed = "Could not load the country borders. Please try again.",
     ComparisonFailed = "Could not load the day to compare with. Please try again.",
+    RelayNotOnMap = "The relay is not on the map that day. The list shows the relays you selected before.",
 }
 
 export const FullHeightDialog = styled(Dialog)(() => ({

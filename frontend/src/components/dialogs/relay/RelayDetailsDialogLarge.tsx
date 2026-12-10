@@ -15,7 +15,8 @@ export const RelayDetailsDialogLarge: React.FunctionComponent<DetailsDialogProps
                                                                                          relayDetailsId,
                                                                                          setRelayDetailsId,
                                                                                          canShowRelayList,
-                                                                                         showMatchesOnMap
+                                                                                         showMatchesOnMap,
+                                                                                         searchAllDates
                                                                                      }) => {
     return (
         <Dialog
@@ -53,6 +54,7 @@ export const RelayDetailsDialogLarge: React.FunctionComponent<DetailsDialogProps
                         selectedRelayId={relayDetailsId}
                         setSelectedRelayId={setRelayDetailsId}
                         showMatchesOnMap={showMatchesOnMap}
+                        searchAllDates={searchAllDates}
                     />
                 </Grid>}
                 <Grid size={{xs: 12, sm: canShowRelayList ? 8 : 12}}

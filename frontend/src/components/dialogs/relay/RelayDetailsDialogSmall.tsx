@@ -19,7 +19,8 @@ export const RelayDetailsDialogSmall: FunctionComponent<DetailsDialogProps> = ({
                                                                                    relayDetailsId,
                                                                                    setRelayDetailsId,
                                                                                    canShowRelayList,
-                                                                                   showMatchesOnMap
+                                                                                   showMatchesOnMap,
+                                                                                   searchAllDates
                                                                                }) => {
     // Component state
     const [showRelayDetails, setShowRelayDetails] = useState(!canShowRelayList)
@@ -88,6 +89,7 @@ export const RelayDetailsDialogSmall: FunctionComponent<DetailsDialogProps> = ({
                             selectedRelayId={relayDetailsId}
                             setSelectedRelayId={handleSelectDetails}
                             showMatchesOnMap={showMatchesOnMap}
+                        searchAllDates={searchAllDates}
                         />
                     }
                 </DialogContent>

@@ -101,3 +101,54 @@ export const matchRelay = (
     }
     return undefined
 }
+
+/**
+ * What a search across all dates (`/v1/search/relays`) looks for
+ */
+export type AllDatesSearchCriterion = "nickname" | "fingerprint" | "address" | "as"
+
+const IPV4_OR_PREFIX = /^\d{1,3}(\.\d{1,3}){0,2}\.$|^\d{1,3}(\.\d{1,3}){3}$/
+const FINGERPRINT_LIKE = /^\$?[0-9a-f]{4,40}$/i
+
+/**
+ * Guesses what a search term is: an IPv4 address or its first octets ending with a dot, an autonomous system ("AS24940"
+ * or a plain number), a fingerprint (40 hexadecimal characters, or at least 8 with a digit in them) or else a nickname.
+ */
+export const guessAllDatesSearchCriterion = (term: string): AllDatesSearchCriterion => {
+    const trimmed = term.trim()
+    if (IPV4_OR_PREFIX.test(trimmed)) return "address"
+    if (AS_NUMBER.test(trimmed.toLowerCase())) return "as"
+    const hex = trimmed.replace(/^\$/, "")
+    if (FINGERPRINT_LIKE.test(trimmed) && (hex.length === 40 || (hex.length >= 8 && /\d/.test(hex)))) {
+        return "fingerprint"
+    }
+    return "nickname"
+}
+
+/**
+ * The path of a search across all dates. A nickname without wildcards matches any part of the nickname once it has
+ * 3 characters, like the search of a day does; shorter ones have to match the whole nickname.
+ */
+export const allDatesSearchPath = (criterion: AllDatesSearchCriterion, term: string, offset = 0, limit = 50) => {
+    const trimmed = term.trim()
+    const value = criterion === "nickname" && !/[*?]/.test(trimmed) && trimmed.length >= MINIMUM_NAME_SEARCH_LENGTH ?
+        `*${trimmed}*` : trimmed
+    const parameters = new URLSearchParams({[criterion]: value, limit: String(limit), offset: String(offset)})
+    return `/v1/search/relays?${parameters.toString()}`
+}
+
+/**
+ * The day a search result jumps to: the relay's latest descriptor day if the map has it, otherwise the latest day with
+ * map data in the latest month the relay matched in. Undefined if the map has no day in any of these months.
+ */
+export const dayOfSearchResult = (
+    result: { day: string, months: string[] },
+    availableDays: readonly string[],
+): string | undefined => {
+    if (availableDays.includes(result.day)) return result.day
+    const months = new Set(result.months)
+    for (let index = availableDays.length - 1; index >= 0; index--) {
+        if (months.has(availableDays[index].slice(0, 7))) return availableDays[index]
+    }
+    return undefined
+}

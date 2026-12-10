@@ -23,9 +23,11 @@ import {
     relayDetailsDialogOrderAtom,
     relayDetailsDialogSearchAtom,
     relaysForDetailsDialogAtom,
+    allDatesSearchAtom,
     relaySearchOnMapAtom,
     showRelayDetailsDialogAtom,
 } from "./relay-details-atoms";
+import {AllDatesSearchDialog} from "./AllDatesSearchDialog";
 
 export interface DetailsDialogProps {
     showDialog: boolean
@@ -39,6 +41,7 @@ export interface DetailsDialogProps {
     setRelayDetailsId: (fingerprint: string) => void
     canShowRelayList: boolean
     showMatchesOnMap?: () => void
+    searchAllDates?: () => void
 }
 
 export const ResponsiveRelayDetailsDialog: FunctionComponent = () => {
@@ -61,6 +64,7 @@ export const ResponsiveRelayDetailsDialog: FunctionComponent = () => {
     const [searchRelaysBy] = useAtom(relayDetailsDialogSearchAtom)
     const [orderRelaysBy] = useAtom(relayDetailsDialogOrderAtom)
     const setRelaySearchOnMap = useSetAtom(relaySearchOnMapAtom)
+    const setAllDatesSearch = useSetAtom(allDatesSearchAtom)
 
     const nameOfRelayMatch = useMemo(() => nameOfFactory<RelayIdentifierMatch>(), [])
 
@@ -161,7 +165,8 @@ export const ResponsiveRelayDetailsDialog: FunctionComponent = () => {
         setFollowRelay(undefined)
         const relay = dayRelays.relays.find(relay => relay.fingerprint === followRelay.fingerprint && relay.hasDetails)
         if (relay) setRelaysForDetailsDialog([relay])
-    }, [followRelay, dayRelays, setFollowRelay, setRelaysForDetailsDialog])
+        else if (followRelay.notifyIfMissing) enqueueSnackbar(SnackbarMessage.RelayNotOnMap, {variant: "info"})
+    }, [followRelay, dayRelays, setFollowRelay, setRelaysForDetailsDialog, enqueueSnackbar])
 
     // Offer to show the search results on the map once the user searched for something
     const showMatchesOnMap = searchRelaysBy.trim() && searchedRelayIdentifierMatches.length > 0 ?
@@ -169,6 +174,9 @@ export const ResponsiveRelayDetailsDialog: FunctionComponent = () => {
             setRelaySearchOnMap({search: searchRelaysBy.trim(), relays: searchedRelayIdentifierMatches})
             setShowRelayDetailsDialog(false)
         } : undefined
+
+    // Searches all dates for what was searched in the day, e.g. for a relay that is not on the map that day
+    const searchAllDates = searchRelaysBy.trim() ? () => setAllDatesSearch(searchRelaysBy.trim()) : undefined
 
     // Relays without details can not be shown. The dialog must not be opened for them at all: it is mounted already
     // open the first time, and closing it again before its opening transition finished leaves a modal with an
@@ -206,7 +214,8 @@ export const ResponsiveRelayDetailsDialog: FunctionComponent = () => {
         }
     }, [selectedFingerprint, month, relayFingerprintToLocationMap, enqueueSnackbar])
 
-    return (isLargeScreen ?
+    return (<>
+        {isLargeScreen ?
             <RelayDetailsDialogLarge
                 relayDetailsMatch={relayDetailsMatch}
                 showDialog={showDialog}
@@ -216,6 +225,7 @@ export const ResponsiveRelayDetailsDialog: FunctionComponent = () => {
                 relayDetailsId={selectedFingerprint}
                 canShowRelayList={relayIdentifierMatches.length > 1}
                 showMatchesOnMap={showMatchesOnMap}
+                searchAllDates={searchAllDates}
             />
             : <RelayDetailsDialogSmall
                 relayDetailsMatch={relayDetailsMatch}
@@ -226,8 +236,10 @@ export const ResponsiveRelayDetailsDialog: FunctionComponent = () => {
                 relayDetailsId={selectedFingerprint}
                 canShowRelayList={relayIdentifierMatches.length > 1}
                 showMatchesOnMap={showMatchesOnMap}
-            />
-    )
+                searchAllDates={searchAllDates}
+            />}
+        <AllDatesSearchDialog/>
+    </>)
 }
 
 export default ResponsiveRelayDetailsDialog
