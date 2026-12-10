@@ -20,8 +20,8 @@ interface Props {
 }
 
 /**
- * A play/pause button for the timeline, which shows a spinner while the video waits for data, and a small button cycling
- * through the speeds. The space key plays and pauses as well.
+ * A play/pause button for the timeline, which shows a spinner while the video waits for data, and next to it a small
+ * button cycling through the speeds. The space key plays and pauses as well.
  */
 export const PlaybackControls: FunctionComponent<Props> = ({showDay = false}) => {
     // App context
@@ -73,19 +73,20 @@ export const PlaybackControls: FunctionComponent<Props> = ({showDay = false}) =>
                     ) : null}
                 </Box>
             </Tooltip>
-            {showDay && selectedDate ? (
-                <DayChipPicker shownDay={playbackDay ?? selectedDate}/>
-            ) : null}
             <Tooltip title={"Speed while playing"} enterDelay={tooltipTimeDelay}>
                 <Button
                     aria-label={`Speed: ${speed.name}`}
                     onClick={() => setSpeed(nextPlaybackSpeed(speed))}
                     size={"small"}
-                    sx={{minWidth: 0, px: 0.75, textTransform: "none"}}
+                    // The same width for every speed, so the chip does not change size when it changes
+                    sx={{minWidth: "3.6em", px: 0.75, textTransform: "none", whiteSpace: "nowrap"}}
                 >
                     {speed.label}
                 </Button>
             </Tooltip>
+            {showDay && selectedDate ? (
+                <DayChipPicker shownDay={playbackDay ?? selectedDate}/>
+            ) : null}
             {/* Small screens have no room in this row, they show the hint above it */}
             {!showDay && <TrafficAnimationHint/>}
         </Box>

@@ -34,6 +34,10 @@ export const OverlaySmall: FunctionComponent = () => {
                 bottom: 28,
                 left: "50%",
                 transform: "translateX(-50%)",
+                // Centered with left: 50%, the chip would otherwise only get half the screen and wrap the day
+                width: "max-content",
+                // On very narrow screens it moves to the left, so it stays clear of the settings button
+                "@media (max-width: 369px)": {left: 12, transform: "none"},
                 borderRadius: 6,
                 pl: 0.5,
                 pr: 0.5,
