@@ -199,7 +199,9 @@ export const AboutInformation: React.FunctionComponent = () => {
                         IP geolocation and autonomous system data
                         by <ExternalLink href={"https://db-ip.com"} label={"DB-IP"}/>,
                         Tor user estimates by <ExternalLink href={"https://metrics.torproject.org/"}
-                                                            label={"Tor Metrics"}/> and country borders
+                                                            label={"Tor Metrics"}/>, population and internet users
+                        by the <ExternalLink href={"https://data.worldbank.org"} label={"World Bank"}/> (<ExternalLink
+                            href={"https://datacatalog.worldbank.org/public-licenses"} label={"CC BY 4.0"}/>) and country borders
                         from <ExternalLink href={"https://geojson-maps.ash.ms/"} label={"geojson-maps"}/>.
                     </Typography>
                     {APP_VERSION && <Typography variant={"body2"}>

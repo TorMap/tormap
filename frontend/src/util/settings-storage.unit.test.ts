@@ -2,6 +2,7 @@ import {describe, expect, it} from "vitest";
 
 import {makeSettings} from "../test/fixtures";
 import {RelayFlag, RelayType} from "../types/relay";
+import {CountryMetric} from "../types/settings";
 import {parseStoredSettings} from "./settings-storage";
 import {SizeMetric} from "./relay-metrics";
 
@@ -104,5 +105,11 @@ describe("parseStoredSettings country usage setting", () => {
 
     it("ignores a value that is not a boolean", () => {
         expect(parseStoredSettings(JSON.stringify({showCountryUsage: 1}), defaults).showCountryUsage).toBe(false)
+    })
+
+    it("keeps a known country metric and ignores unknown ones", () => {
+        expect(parseStoredSettings(JSON.stringify({countryMetric: "usersPerMillion"}), defaults).countryMetric).toBe(CountryMetric.UsersPerMillion)
+        expect(parseStoredSettings(JSON.stringify({countryMetric: "bogus"}), defaults).countryMetric).toBe(defaults.countryMetric)
+        expect(parseStoredSettings(JSON.stringify({countryMetric: 3}), defaults).countryMetric).toBe(defaults.countryMetric)
     })
 })

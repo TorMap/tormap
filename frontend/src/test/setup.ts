@@ -5,6 +5,7 @@ import {afterEach, beforeEach, expect} from "vitest";
 
 import {clearRelayMonthsCache} from "../components/dialogs/relay/RelayMonths";
 import {clearDayRelays} from "../util/day-relays";
+import {clearTimelineMonths} from "../util/timeline-months";
 import {mockBackend} from "./mock-backend";
 
 beforeEach(() => {
@@ -19,6 +20,7 @@ beforeEach(() => {
     clearRelayMonthsCache()
     // Days loaded by one test must not answer the requests of the next
     clearDayRelays()
+    clearTimelineMonths()
 })
 
 afterEach(() => {

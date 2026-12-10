@@ -1,5 +1,5 @@
 import {RelayFlag, RelayType} from "./types/relay";
-import {Settings} from "./types/settings";
+import {CountryMetric, Settings} from "./types/settings";
 import {SizeMetric} from "./util/relay-metrics";
 
 export const backendApiUrl = import.meta.env.VITE_BACKEND_API_URL?.toString()
@@ -21,6 +21,7 @@ export const defaultSettings: Settings = {
     heatMap: false,
 
     showCountryUsage: false,
+    countryMetric: CountryMetric.Users,
 
     sizeByWeight: false,
     sizeMetric: SizeMetric.ConsensusWeight,

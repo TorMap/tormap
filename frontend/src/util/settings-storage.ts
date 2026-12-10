@@ -1,4 +1,4 @@
-import {Settings, topRelayCountOptions} from "../types/settings";
+import {CountryMetric, Settings, topRelayCountOptions} from "../types/settings";
 import {SizeMetric} from "./relay-metrics";
 
 export const settingsStorageKey = "tormap.settings.v1"
@@ -61,6 +61,9 @@ export function parseStoredSettings(json: string | null, defaults: Settings): Se
             : defaults.sizeMetric,
         showTrafficAnimation: booleanSetting("showTrafficAnimation"),
         showCountryUsage: booleanSetting("showCountryUsage"),
+        countryMetric: Object.values(CountryMetric).includes(stored.countryMetric as CountryMetric)
+            ? stored.countryMetric as CountryMetric
+            : defaults.countryMetric,
         topRelayCount: topRelayCountOptions.includes(stored.topRelayCount as number)
             ? stored.topRelayCount as number
             : defaults.topRelayCount,

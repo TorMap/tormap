@@ -3,9 +3,11 @@ import {useAtom, useAtomValue} from "jotai";
 import {FunctionComponent, useEffect, useRef} from "react";
 
 import {useDate} from "../../context/date-context";
+import {monthOfDay} from "../../util/api-v1";
 import {loadDayRelays, loadedDayRelays, preloadDayRelays} from "../../util/day-relays";
+import {loadTimelineMonth} from "../../util/timeline-months";
 import {upcomingPlaybackDays} from "../../util/playback";
-import {playbackStepAtom, playingAtom} from "./playback-atoms";
+import {playbackStepAtom, playingAtom, videoPlaybackAtom} from "./playback-atoms";
 
 /**
  * Time each day is shown while the timeline plays
@@ -21,7 +23,8 @@ export const reducedMotionPlaybackIntervalMillis = 2500
 const preloadedDayCount = 3
 
 /**
- * Moves the selected day forward while the timeline plays. Upcoming days are loaded ahead, so playback does not
+ * Moves the selected day forward while the timeline plays day by day, which it does if it can not play as a video
+ * (see TimelineVideoLayer), e.g. with an older backend, offline or if the user prefers reduced motion. Upcoming days are loaded ahead, so playback does not
  * stall. If the next day is still loading, a later day that is already loaded is shown instead. Playback stops at the
  * latest day, when a day cannot be loaded and as soon as the user selects another day.
  */
@@ -32,12 +35,41 @@ export const TimelinePlayback: FunctionComponent = () => {
     // Atom state
     const [playing, setPlaying] = useAtom(playingAtom)
     const step = useAtomValue(playbackStepAtom)
+    // Plays day by day only if the timeline can not play as a video (see TimelineVideoLayer)
+    const [videoPlayback, setVideoPlayback] = useAtom(videoPlaybackAtom)
 
     const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)")
 
     // The day playback selected last. Undefined while paused.
     const playedDay = useRef<string | undefined>(undefined)
     const latestSelectedDate = useRef(selectedDate)
+
+    // Decides how to play once playback starts: as a video if the month to start from can be loaded, otherwise (older
+    // backend, offline) or if the user prefers reduced motion, day by day
+    useEffect(() => {
+        if (!playing) {
+            if (videoPlayback !== undefined) setVideoPlayback(undefined)
+            return
+        }
+        if (videoPlayback !== undefined || availableDays.length === 0) return
+        if (reducedMotion) {
+            setVideoPlayback(false)
+            return
+        }
+        let active = true
+        const latest = availableDays[availableDays.length - 1]
+        const startDay = !latestSelectedDate.current || latestSelectedDate.current === latest
+            ? availableDays[0]
+            : latestSelectedDate.current
+        loadTimelineMonth(monthOfDay(startDay)).then(
+            () => active && setVideoPlayback(true),
+            () => active && setVideoPlayback(false),
+        )
+        return () => {
+            active = false
+        }
+    }, [availableDays, playing, reducedMotion, setVideoPlayback, videoPlayback])
+
     useEffect(() => {
         latestSelectedDate.current = selectedDate
         // Any other day was selected by the user, which stops playback
@@ -49,6 +81,7 @@ export const TimelinePlayback: FunctionComponent = () => {
             playedDay.current = undefined
             return
         }
+        if (videoPlayback !== false) return
         if (availableDays.length === 0) {
             setPlaying(false)
             return
@@ -101,7 +134,7 @@ export const TimelinePlayback: FunctionComponent = () => {
             active = false
             clearTimeout(timer)
         }
-    }, [availableDays, playing, reducedMotion, setPlaying, setSelectedDate, step])
+    }, [availableDays, playing, reducedMotion, setPlaying, setSelectedDate, step, videoPlayback])
 
     return null
 }

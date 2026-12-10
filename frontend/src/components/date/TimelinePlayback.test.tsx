@@ -3,7 +3,7 @@ import {describe, expect, it} from "vitest";
 import {page, userEvent} from "vitest/browser";
 
 import {useDate} from "../../context/date-context";
-import {mockBackend} from "../../test/mock-backend";
+import {mockBackend, reply} from "../../test/mock-backend";
 import {renderWithProviders} from "../../test/render";
 import {loadDayRelays} from "../../util/day-relays";
 import {KeyboardShortcuts} from "../keyboard/KeyboardShortcuts";
@@ -39,7 +39,12 @@ const pauseButton = () => page.getByRole("button", {name: "Pause timeline"})
 // Playback shows each day for 700 ms
 const slow = {timeout: 3000}
 
-const mockDays = () => mockBackend.onGet(/^\/v1\/days\/[0-9-]+\/relays$/, [])
+// Without monthly data the timeline plays day by day, which these tests cover (see TimelineVideoLayer.test.tsx)
+const mockNoTimeline = () => mockBackend.onGet(/^\/v1\/timeline\//, reply(404))
+const mockDays = () => {
+    mockNoTimeline()
+    mockBackend.onGet(/^\/v1\/days\/[0-9-]+\/relays$/, [])
+}
 
 describe("TimelinePlayback", () => {
     it("plays day by day and stops at the last day", async () => {
@@ -105,6 +110,7 @@ describe("TimelinePlayback", () => {
     })
 
     it("skips a day that is still loading if a later one is loaded", async () => {
+        mockNoTimeline()
         // The next day never answers
         mockBackend.onGet("/v1/days/2024-01-02/relays", () => new Promise(() => undefined))
         mockBackend.onGet("/v1/days/2024-01-03/relays", [])

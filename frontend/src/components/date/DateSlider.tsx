@@ -1,9 +1,11 @@
 import {Slider, SliderProps} from "@mui/material";
 import {format} from "date-fns";
+import {useAtomValue} from "jotai";
 import {FunctionComponent, useEffect, useMemo, useState} from "react";
 
 import {useDate} from "../../context/date-context";
 import {useDebounce} from "../../util/util";
+import {playbackDayAtom} from "./playback-atoms";
 
 type Mark = Exclude<SliderProps["marks"], boolean | undefined>[number]
 
@@ -12,7 +14,10 @@ type Mark = Exclude<SliderProps["marks"], boolean | undefined>[number]
  */
 export const DateSlider: FunctionComponent = () => {
     // App context
-    const {availableDays, setSelectedDate, selectedDate} = useDate()
+    const {availableDays, setSelectedDate, selectedDate: committedDate} = useDate()
+    // While the timeline plays as a video, the slider follows the shown day without selecting it
+    const playbackDay = useAtomValue(playbackDayAtom)
+    const selectedDate = playbackDay ?? committedDate
 
     // Component state
     const [sliderValue, setSliderValue] = useState<number>(() => availableDays.findIndex((value) => value === selectedDate))
@@ -47,10 +52,13 @@ export const DateSlider: FunctionComponent = () => {
     // Handle debouncing of the slider value when dragging
     useEffect(() => {
         // The index is -1 until a day is selected, which must not overwrite the selection
-        if (debouncedSliderValue !== undefined && availableDays[debouncedSliderValue]) {
+        // Only a value the slider settled on is selected, not one it passed while following the video
+        if (debouncedSliderValue !== sliderValue || playbackDay !== undefined) return
+        if (debouncedSliderValue !== undefined && availableDays[debouncedSliderValue] &&
+            availableDays[debouncedSliderValue] !== committedDate) {
             setSelectedDate(availableDays[debouncedSliderValue])
         }
-    }, [availableDays, debouncedSliderValue, setSelectedDate])
+    }, [availableDays, committedDate, debouncedSliderValue, playbackDay, setSelectedDate, sliderValue])
 
     return (
         <Slider

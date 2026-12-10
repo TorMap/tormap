@@ -1,4 +1,4 @@
-import {atom, useSetAtom} from "jotai";
+import {atom, useAtomValue, useSetAtom} from "jotai";
 import {FunctionComponent, useEffect, useMemo, useState} from "react";
 
 import {useDate} from "../../context/date-context";
@@ -15,6 +15,7 @@ import {
 } from "../../util/path-selection";
 import {interpolate, LatLng, particleProgress, TrafficSimulation} from "../../util/traffic-animation";
 import {backend} from "../../util/util";
+import {playingAtom} from "../date/playback-atoms";
 import {useMap} from "./map";
 
 /**
@@ -72,7 +73,9 @@ export const TrafficAnimationLayer: FunctionComponent<Props> = ({relays}) => {
     const [bandwidthWeights, setBandwidthWeights] = useState<{ day: string, weights?: BandwidthWeightsDto }>()
     const [usage, setUsage] = useState<{ day: string, usage: CountryUsageDto[] }>()
     const [worldFeatures, setWorldFeatures] = useState<CountryFeature[]>()
-    const enabled = settings.showTrafficAnimation && !prefersReducedMotion()
+    // The timeline playback changes the day faster than circuits could cross the map
+    const playing = useAtomValue(playingAtom)
+    const enabled = settings.showTrafficAnimation && !playing && !prefersReducedMotion()
 
     // The bandwidth weights and user estimates of the day, both optional
     useEffect(() => {

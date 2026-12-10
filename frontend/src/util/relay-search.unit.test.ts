@@ -1,6 +1,14 @@
 import {describe, expect, it} from "vitest";
 
-import {matchRelay, parseRelaySearch, searchesAutonomousSystemNames, SearchableRelay} from "./relay-search";
+import {
+    allDatesSearchPath,
+    dayOfSearchResult,
+    guessAllDatesSearchCriterion,
+    matchRelay,
+    parseRelaySearch,
+    searchesAutonomousSystemNames,
+    SearchableRelay,
+} from "./relay-search";
 
 const relay: SearchableRelay = {
     nickname: "MyRelay",
@@ -77,5 +85,50 @@ describe("searchesAutonomousSystemNames", () => {
         expect(searchesAutonomousSystemNames(parseRelaySearch("hetzner"))).toBe(true)
         expect(searchesAutonomousSystemNames(parseRelaySearch("he"))).toBe(false)
         expect(searchesAutonomousSystemNames(parseRelaySearch("AS24940"))).toBe(false)
+    })
+})
+
+describe("guessAllDatesSearchCriterion", () => {
+    it("recognizes addresses, autonomous systems, fingerprints and else nicknames", () => {
+        expect(guessAllDatesSearchCriterion("192.0.2.1")).toBe("address")
+        expect(guessAllDatesSearchCriterion(" 192.0. ")).toBe("address")
+        expect(guessAllDatesSearchCriterion("AS24940")).toBe("as")
+        expect(guessAllDatesSearchCriterion("24940")).toBe("as")
+        expect(guessAllDatesSearchCriterion("A1B2C3D4")).toBe("fingerprint")
+        expect(guessAllDatesSearchCriterion("$" + "A".repeat(40))).toBe("fingerprint")
+        expect(guessAllDatesSearchCriterion("cafe")).toBe("nickname")
+        expect(guessAllDatesSearchCriterion("deadbeef")).toBe("nickname")
+        expect(guessAllDatesSearchCriterion("192.0")).toBe("nickname")
+        expect(guessAllDatesSearchCriterion("MyRelay")).toBe("nickname")
+    })
+})
+
+describe("allDatesSearchPath", () => {
+    it("searches any part of a nickname of 3 or more characters", () => {
+        expect(allDatesSearchPath("nickname", " relay ")).toBe("/v1/search/relays?nickname=*relay*&limit=50&offset=0")
+        expect(allDatesSearchPath("nickname", "ab")).toBe("/v1/search/relays?nickname=ab&limit=50&offset=0")
+        expect(allDatesSearchPath("nickname", "re?ay*")).toBe("/v1/search/relays?nickname=re%3Fay*&limit=50&offset=0")
+    })
+
+    it("passes other criteria on as they are, with the page", () => {
+        expect(allDatesSearchPath("address", "192.0.2.", 50)).toBe("/v1/search/relays?address=192.0.2.&limit=50&offset=50")
+        expect(allDatesSearchPath("as", "AS24940")).toBe("/v1/search/relays?as=AS24940&limit=50&offset=0")
+    })
+})
+
+describe("dayOfSearchResult", () => {
+    const days = ["2023-05-20", "2024-01-02", "2024-03-01", "2024-03-09"]
+
+    it("prefers the relay's descriptor day", () => {
+        expect(dayOfSearchResult({day: "2024-03-01", months: ["2024-03"]}, days)).toBe("2024-03-01")
+    })
+
+    it("falls back to the latest day of the latest month the relay matched in", () => {
+        expect(dayOfSearchResult({day: "2024-03-05", months: ["2023-05", "2024-03"]}, days)).toBe("2024-03-09")
+        expect(dayOfSearchResult({day: "2024-04-05", months: ["2023-05", "2024-04"]}, days)).toBe("2023-05-20")
+    })
+
+    it("is undefined without map data in any of the months", () => {
+        expect(dayOfSearchResult({day: "2022-01-05", months: ["2022-01"]}, days)).toBeUndefined()
     })
 })

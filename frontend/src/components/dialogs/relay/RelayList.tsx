@@ -1,4 +1,4 @@
-import {Map as MapIcon} from "@mui/icons-material";
+import {History, Map as MapIcon} from "@mui/icons-material";
 import {Box, Button, CircularProgress, List, ListItemButton, ListItemIcon, ListItemText} from "@mui/material";
 import {FunctionComponent, useEffect, useRef, useState} from "react";
 
@@ -27,6 +27,11 @@ interface Props {
      * Shows the relay matches on the map, if available
      */
     showMatchesOnMap?: () => void
+
+    /**
+     * Opens the search across all dates with the current search, if there is one
+     */
+    searchAllDates?: () => void
 }
 
 const MATCHES_PER_SCROLL = 50
@@ -43,6 +48,7 @@ export const RelayList: FunctionComponent<Props> = ({
                                                         selectedRelayId,
                                                         setSelectedRelayId,
                                                         showMatchesOnMap,
+                                                        searchAllDates,
                                                     }) => {
     // Component state
     const [numberOfMatchesToDisplay, setNumberOfMatchesToDisplay] = useState(MATCHES_PER_SCROLL)
@@ -76,6 +82,12 @@ export const RelayList: FunctionComponent<Props> = ({
                 <Box sx={{p: "16px 16px 0 16px"}}>
                     <Button variant="outlined" startIcon={<MapIcon/>} fullWidth={true} onClick={showMatchesOnMap}>
                         Show {relayMatches.length} {relayMatches.length === 1 ? "result" : "results"} on map
+                    </Button>
+                </Box>}
+            {searchAllDates &&
+                <Box sx={{p: "8px 16px 0 16px"}}>
+                    <Button variant="text" startIcon={<History/>} fullWidth={true} onClick={searchAllDates}>
+                        Search all dates
                     </Button>
                 </Box>}
             {relayMatches.length > 0 ?

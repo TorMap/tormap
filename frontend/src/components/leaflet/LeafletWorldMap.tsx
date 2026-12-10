@@ -18,6 +18,7 @@ import {CountryUsageLayer} from "./CountryUsageLayer";
 import {LeafletLayers} from "./LeafletLayers";
 import {OfflineBasemap} from "./OfflineBasemap";
 import {TrafficAnimationLayer} from "./TrafficAnimationLayer";
+import {TimelineVideoLayer} from "./TimelineVideoLayer";
 import {MapContainer, TileLayer, useMapEvents} from "./map";
 
 import 'leaflet/dist/leaflet.css';
@@ -171,6 +172,7 @@ export const LeafletWorldMap: FunctionComponent<Props> = ({setIsLoading}) => {
                 maxBounds={[[-180, -360], [180, 360]]}
             >
                 <MapPermalink/>
+                <TimelineVideoLayer/>
                 <CountryUsageLayer/>
                 <TrafficAnimationLayer relays={relays}/>
                 <React.StrictMode>

@@ -121,6 +121,24 @@ export interface CountryUsageDto {
     frac: number
 }
 
+/**
+ * Population and internet users of a country from the World Bank (`/v1/country-statistics/{day}`). The values are of
+ * the year of the requested day or, because the World Bank lags behind, the latest earlier year with a value.
+ */
+export interface CountryStatisticsDto {
+    /**
+     * ISO 3166-1 alpha-2 code in upper case
+     */
+    country: string
+    population?: number | null
+    populationYear?: number | null
+    /**
+     * The share of the population using the internet, from 0 to 100
+     */
+    internetUsersPercent?: number | null
+    internetUsersYear?: number | null
+}
+
 export interface DailyRelayCountDto {
     day: string
     total: number
@@ -181,6 +199,35 @@ export interface RelayMonthDto {
     familyId?: number | null
 }
 
+/**
+ * A relay found by a search across all months (`/v1/search/relays`). The months are those in which the relay matched,
+ * the other fields are from the latest of them.
+ */
+export interface RelaySearchResultDto {
+    fingerprint: string
+    nickname: string
+    address: string
+    autonomousSystemNumber?: number | null
+    autonomousSystemName?: string | null
+    firstMonth: string
+    lastMonth: string
+    /**
+     * The day of the relay's latest server descriptor in the last month
+     */
+    day: string
+    months: string[]
+}
+
+/**
+ * A page of a relay search across all months (`/v1/search/relays`)
+ */
+export interface RelaySearchPageDto {
+    relays: RelaySearchResultDto[]
+    offset: number
+    limit: number
+    hasMore: boolean
+}
+
 export interface RelayIdentifierDto {
     fingerprint: string
     nickname: string
@@ -203,4 +250,30 @@ export interface RelayFamilyIdentifier {
     memberCount: number
     nicknames: string
     autonomousSystems?: string
+}
+
+/**
+ * Where an event comes from, shown with it as attribution (`/v1/events`)
+ */
+export interface RelayEventSourceDto {
+    name: string
+    url: string
+    license?: string | null
+    licenseUrl?: string | null
+}
+
+/**
+ * An event that may explain unusual days in the number of relays (`/v1/events`)
+ */
+export interface RelayEventDto {
+    id: string
+    title: string
+    from: string
+    /**
+     * The last day, null while the event lasts
+     */
+    to?: string | null
+    countries: string[]
+    links: string[]
+    source: RelayEventSourceDto
 }

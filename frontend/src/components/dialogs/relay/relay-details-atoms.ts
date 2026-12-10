@@ -58,4 +58,16 @@ export const dayRelaysAtom = atom<{ day: string, relays: RelayLocationDto[] } | 
  * Set when the user jumps to another month of a relay: once the relays of `day` are loaded, the dialog shows the
  * relay as it was on that day
  */
-export const followRelayAtom = atom<{ fingerprint: string, day: string } | undefined>(undefined);
+export const followRelayAtom = atom<{
+    fingerprint: string,
+    day: string,
+    /**
+     * Tell the user if the relay is not on the map that day, e.g. after a jump from a search across all dates
+     */
+    notifyIfMissing?: boolean,
+} | undefined>(undefined);
+
+/**
+ * If set, the search across all dates is shown, starting with this search term
+ */
+export const allDatesSearchAtom = atom<string | undefined>(undefined);

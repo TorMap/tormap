@@ -1,4 +1,4 @@
-import {useAtomValue} from "jotai";
+import {useAtomValue, useSetAtom} from "jotai";
 import {FunctionComponent, useEffect} from "react";
 import {describe, expect, it} from "vitest";
 import {page} from "vitest/browser";
@@ -8,6 +8,7 @@ import {makeRelay} from "../../test/fixtures";
 import {mockBackend, reply} from "../../test/mock-backend";
 import {renderWithProviders} from "../../test/render";
 import {RelayFlag} from "../../types/relay";
+import {playingAtom} from "../date/playback-atoms";
 import {MapContainer} from "./map";
 import {TrafficAnimationLayer, trafficAnimationBasisAtom} from "./TrafficAnimationLayer";
 
@@ -22,6 +23,12 @@ const Basis = () => {
     return <output aria-label="basis">{basis ? JSON.stringify(basis) : "none"}</output>
 }
 
+const Playing = () => {
+    const setPlaying = useSetAtom(playingAtom)
+    useEffect(() => setPlaying(true), [setPlaying])
+    return null
+}
+
 const running = [RelayFlag.Running, RelayFlag.Valid]
 const relays = [
     makeRelay({flags: [...running, RelayFlag.Guard], consensusWeight: 10, country: "DE", lat: 50, long: 8, writtenBytes: 86400e9}),
@@ -29,8 +36,9 @@ const relays = [
     makeRelay({flags: [...running, RelayFlag.Exit], consensusWeight: 10, country: "NL", lat: 52, long: 5}),
 ]
 
-const renderLayer = (enabled: boolean) => renderWithProviders(
+const renderLayer = (enabled: boolean, playing = false) => renderWithProviders(
     <>
+        {playing && <Playing/>}
         <Day day="2024-03-05"/>
         <MapContainer center={[30, 0]} zoom={3} style={{width: 600, height: 400}}>
             <TrafficAnimationLayer relays={relays}/>
@@ -64,5 +72,13 @@ describe("TrafficAnimationLayer", () => {
         mockBackend.onGet("/v1/country-usage/2024-03-05", [])
         await renderLayer(true)
         await expect.element(page.getByRole("status", {name: "basis"})).toHaveTextContent('{"bandwidthWeights":false,"userEstimates":false,"measuredTraffic":true,"circuitsPerSecond":1}')
+    })
+
+    it("pauses while the timeline plays", async () => {
+        mockBackend.onGet("/v1/days/2024-03-05/bandwidth-weights", reply(404))
+        mockBackend.onGet("/v1/country-usage/2024-03-05", [])
+        await renderLayer(true, true)
+        await expect.element(page.getByRole("status", {name: "basis"})).toHaveTextContent("none")
+        expect(canvas()).toBeNull()
     })
 })
