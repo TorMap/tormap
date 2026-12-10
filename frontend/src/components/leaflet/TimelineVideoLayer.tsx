@@ -6,13 +6,8 @@ import {useSettings} from "../../context/settings-context";
 import {RelayType} from "../../types/relay";
 import {monthOfDay} from "../../util/api-v1";
 import {upcomingPlaybackDays} from "../../util/playback";
-import {
-    isOnline,
-    loadedTimelineMonth,
-    preloadTimelineMonth,
-    TimelineMonth,
-    TimelineType
-} from "../../util/timeline-months";
+import {TimelineGlRenderer} from "../../util/timeline-gl";
+import {loadedTimelineMonth, preloadTimelineMonth} from "../../util/timeline-months";
 import {playbackDayAtom, playbackStepAtom, playingAtom, videoPlaybackAtom} from "../date/playback-atoms";
 import {useMap} from "./map";
 
@@ -20,8 +15,6 @@ import {useMap} from "./map";
  * Frames (days, weeks or months) shown per second while the timeline plays as a video
  */
 export const videoFramesPerSecond = 24
-// Relays that went offline fade out over about this time, so the map dissolves from frame to frame
-const fadeOutMillis = 160
 // How many upcoming frames have their months loaded ahead
 const preloadedFrameCount = videoFramesPerSecond
 // Radius of a relay dot in CSS pixels, about the size of the markers of the full map
@@ -29,28 +22,15 @@ const dotRadius = 2.5
 // Shown while the video plays: the canvas of the video. Hidden: the layers of the full map.
 const playingClass = "timeline-video-playing"
 
-const typeOrder: Record<number, RelayType> = {
-    [TimelineType.Exit]: RelayType.Exit,
-    [TimelineType.Guard]: RelayType.Guard,
-    [TimelineType.Other]: RelayType.Other,
-}
-
-const createDot = (color: string, pixelRatio: number): HTMLCanvasElement => {
-    const size = Math.ceil(dotRadius * 2 * pixelRatio) + 2
-    const dot = document.createElement("canvas")
-    dot.width = size
-    dot.height = size
-    const context = dot.getContext("2d")!
-    context.fillStyle = color
-    context.beginPath()
-    context.arc(size / 2, size / 2, dotRadius * pixelRatio, 0, 2 * Math.PI)
-    context.fill()
-    return dot
-}
+const millisPerDay = 24 * 60 * 60 * 1000
+// Days since 1970-01-01 of a day (YYYY-MM-DD), and back
+const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / millisPerDay)
+const dayOfNumber = (number: number) => new Date(number * millisPerDay).toISOString().slice(0, 10)
+const dayOfMonth = (day: string) => Number(day.slice(8, 10))
 
 /**
- * Plays the timeline like a video: many days per second, drawn on one canvas from the compact monthly data, with
- * relays fading in and out between frames. The selected day only changes when playback stops, then the full map shows
+ * Plays the timeline like a video: many days per second, drawn with WebGL from the compact monthly data, with
+ * relays fading in and out between frames (see TimelineGlRenderer). The selected day only changes when playback stops, then the full map shows
  * that day again. TimelinePlayback decides whether the timeline plays as a video.
  */
 export const TimelineVideoLayer: FunctionComponent = () => {
@@ -64,7 +44,7 @@ export const TimelineVideoLayer: FunctionComponent = () => {
     const [playing, setPlaying] = useAtom(playingAtom)
     const step = useAtomValue(playbackStepAtom)
     const setPlaybackDay = useSetAtom(playbackDayAtom)
-    const videoPlayback = useAtomValue(videoPlaybackAtom)
+    const [videoPlayback, setVideoPlayback] = useAtom(videoPlaybackAtom)
 
     // The selected day when the video started. Another selected day while playing means the user picked a day.
     const startDay = useRef<string | undefined>(undefined)
@@ -97,68 +77,29 @@ export const TimelineVideoLayer: FunctionComponent = () => {
         Object.assign(canvas.style, {
             position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: "450",
         })
+        let renderer: TimelineGlRenderer
+        try {
+            renderer = new TimelineGlRenderer(canvas, window.devicePixelRatio || 1, dotRadius)
+        } catch {
+            // Without WebGL 2 the timeline plays day by day
+            setVideoPlayback(false)
+            return
+        }
         container.appendChild(canvas)
         container.classList.add(playingClass)
-        const context = canvas.getContext("2d")!
-        const pixelRatio = window.devicePixelRatio || 1
-
-        let dots: Partial<Record<RelayType, HTMLCanvasElement>> = {}
-        let dotColors = ""
-        const dotFor = (type: number): HTMLCanvasElement | undefined => {
-            const relayType = typeOrder[type] ?? RelayType.Other
-            const {relayTypeColors, showRelayTypes} = settingsRef.current
-            if (!showRelayTypes[relayType]) return undefined
-            const colors = JSON.stringify(relayTypeColors)
-            if (colors !== dotColors) {
-                dots = {}
-                dotColors = colors
-            }
-            return dots[relayType] ??= createDot(relayTypeColors[relayType], pixelRatio)
-        }
-
         const resize = () => {
             const {x, y} = map.getSize()
-            canvas.width = Math.round(x * pixelRatio)
-            canvas.height = Math.round(y * pixelRatio)
+            renderer.resize(x, y)
         }
         resize()
-        // Moving the map would smear the faded frames, so they are cleared
-        const clear = () => context.clearRect(0, 0, canvas.width, canvas.height)
         map.on("resize", resize)
-        map.on("move zoom", clear)
 
-        const projectedOf = (month: TimelineMonth, zoom: number): Float32Array => {
-            let projected = month.projected.get(zoom)
-            if (!projected) {
-                projected = new Float32Array(month.types.length * 2)
-                for (let i = 0; i < month.types.length; i++) {
-                    const point = map.project([month.latitudes[i], month.longitudes[i]], zoom)
-                    projected[2 * i] = point.x
-                    projected[2 * i + 1] = point.y
-                }
-                month.projected.set(zoom, projected)
-            }
-            return projected
-        }
-
-        const drawMonth = (month: TimelineMonth, alphaOf: (index: number) => number) => {
-            const zoom = map.getZoom()
-            const projected = projectedOf(month, zoom)
-            const origin = map.project(map.containerPointToLatLng([0, 0]), zoom)
-            const size = Math.ceil(dotRadius * 2 * pixelRatio) + 2
-            for (let i = 0; i < month.types.length; i++) {
-                const alpha = alphaOf(i)
-                if (alpha <= 0) continue
-                const x = (projected[2 * i] - origin.x) * pixelRatio - size / 2
-                const y = (projected[2 * i + 1] - origin.y) * pixelRatio - size / 2
-                if (x < -size || y < -size || x > canvas.width || y > canvas.height) continue
-                const dot = dotFor(month.types[i])
-                if (!dot) continue
-                context.globalAlpha = Math.min(alpha, 1)
-                context.drawImage(dot, x, y)
-            }
-            context.globalAlpha = 1
-        }
+        // Days with data per month, as bitmask (bit n = day n + 1), so days missing in the archive do not flicker
+        const availableByMonth = new Map<string, number>()
+        availableDays.forEach(day => {
+            const month = monthOfDay(day)
+            availableByMonth.set(month, (availableByMonth.get(month) ?? 0) | 1 << (dayOfMonth(day) - 1))
+        })
 
         // The video moves from day `from` to day `to`, `progress` (0 to 1) of the way
         const lastIndex = availableDays.length - 1
@@ -173,30 +114,54 @@ export const TimelineVideoLayer: FunctionComponent = () => {
         shownDay.current = availableDays[from]
         setPlaybackDay(availableDays[from])
 
-        const preload = () => {
-            const months = new Set<string>()
-            for (const index of [from, ...upcomingPlaybackDays(availableDays, from, stepRef.current, preloadedFrameCount)]) {
-                months.add(monthOfDay(availableDays[index]))
+        // Months whose days are within the time window around the days from `fromDay` to `toDay`
+        const monthsAround = (fromDay: string, toDay: string, window: number): string[] => {
+            const months: string[] = []
+            for (let number = dayNumber(fromDay) - Math.ceil(window); number <= dayNumber(toDay) + Math.ceil(window); number++) {
+                const month = monthOfDay(dayOfNumber(number))
+                if (availableByMonth.has(month) && !months.includes(month)) months.push(month)
             }
-            months.forEach(preloadTimelineMonth)
+            return months
+        }
+        // Relays fade over about one frame, and over at least a day
+        const windowOf = (fromIndex: number, toIndex: number | undefined) => toIndex === undefined
+            ? 1
+            : Math.max(1, (dayNumber(availableDays[toIndex]) - dayNumber(availableDays[fromIndex])) * 1.25)
+
+        const preload = () => {
+            const upcoming = upcomingPlaybackDays(availableDays, from, stepRef.current, preloadedFrameCount)
+            const last = upcoming.length > 0 ? upcoming[upcoming.length - 1] : from
+            monthsAround(availableDays[from], availableDays[last], windowOf(from, to)).forEach(preloadTimelineMonth)
         }
         preload()
+
+        const uploaded = (month: string): boolean => {
+            if (renderer.has(month)) return true
+            const data = loadedTimelineMonth(month)
+            if (!data) return false
+            renderer.upload(month, data)
+            return true
+        }
 
         const render = (time: number) => {
             frame = requestAnimationFrame(render)
             const elapsed = previousTime === undefined ? 0 : Math.min(time - previousTime, 250)
             previousTime = time
-            const fromDay = availableDays[from]
-            const toDay = to === undefined ? undefined : availableDays[to]
-            const fromMonth = loadedTimelineMonth(monthOfDay(fromDay))
-            const toMonth = toDay === undefined ? undefined : loadedTimelineMonth(monthOfDay(toDay))
 
-            // Only move on once both days are loaded, so the video waits instead of showing gaps
-            if (fromMonth && (toDay === undefined || toMonth)) {
+            // Only move on once the data around both days is loaded, so the video waits instead of showing gaps
+            const ready = (fromIndex: number, toIndex: number | undefined) =>
+                monthsAround(availableDays[fromIndex], availableDays[toIndex ?? fromIndex], windowOf(fromIndex, toIndex))
+                    .every(uploaded)
+            if (ready(from, to)) {
                 progress += elapsed * videoFramesPerSecond / 1000
                 while (progress >= 1 && to !== undefined) {
+                    const next = upcomingPlaybackDays(availableDays, to, stepRef.current, 1)[0]
+                    if (!ready(to, next)) {
+                        progress = 1
+                        break
+                    }
                     from = to
-                    to = upcomingPlaybackDays(availableDays, from, stepRef.current, 1)[0]
+                    to = next
                     progress -= 1
                     shownDay.current = availableDays[from]
                     setPlaybackDay(availableDays[from])
@@ -209,31 +174,40 @@ export const TimelineVideoLayer: FunctionComponent = () => {
                 }
             }
 
-            // Fade the previous frames out
-            context.globalCompositeOperation = "destination-out"
-            context.fillStyle = `rgba(0, 0, 0, ${1 - Math.exp(-elapsed / fadeOutMillis)})`
-            context.fillRect(0, 0, canvas.width, canvas.height)
-            context.globalCompositeOperation = "source-over"
-
-            const shownFrom = availableDays[from]
-            const shownTo = to === undefined ? undefined : availableDays[to]
-            const currentFromMonth = loadedTimelineMonth(monthOfDay(shownFrom))
-            const currentToMonth = shownTo === undefined ? undefined : loadedTimelineMonth(monthOfDay(shownTo))
-            if (currentFromMonth && currentFromMonth === currentToMonth) {
-                drawMonth(currentFromMonth, i =>
-                    (isOnline(currentFromMonth, i, shownFrom) ? 1 - progress : 0) +
-                    (isOnline(currentFromMonth, i, shownTo!) ? progress : 0))
-            } else {
-                if (currentFromMonth) drawMonth(currentFromMonth, i => isOnline(currentFromMonth, i, shownFrom) ? 1 - progress : 0)
-                if (currentToMonth) drawMonth(currentToMonth, i => isOnline(currentToMonth, i, shownTo!) ? progress : 0)
-            }
+            const window = windowOf(from, to)
+            const now = dayNumber(availableDays[from]) +
+                (to === undefined ? 0 : Math.min(progress, 1) * (dayNumber(availableDays[to]) - dayNumber(availableDays[from])))
+            let weightSum = 0
+            const chunks = monthsAround(availableDays[from], availableDays[from], window + 1).filter(uploaded).map(month => {
+                const first = dayNumber(`${month}-01`)
+                const available = availableByMonth.get(month) ?? 0
+                for (let day = 0; day < 31; day++) {
+                    const distance = Math.abs(first + day - now)
+                    if (distance < window && (available & 1 << day) !== 0) weightSum += 1 - distance / window
+                }
+                return {key: month, time: now - first, available}
+            })
+            const zoom = map.getZoom()
+            const scale = 256 * Math.pow(2, zoom)
+            const origin = map.project(map.containerPointToLatLng([0, 0]), zoom)
+            const {relayTypeColors, showRelayTypes} = settingsRef.current
+            renderer.draw({
+                chunks,
+                window,
+                weightSum,
+                originX: origin.x / scale,
+                originY: origin.y / scale,
+                scale,
+                colors: [relayTypeColors[RelayType.Other], relayTypeColors[RelayType.Guard], relayTypeColors[RelayType.Exit]],
+                visible: [showRelayTypes[RelayType.Other], showRelayTypes[RelayType.Guard], showRelayTypes[RelayType.Exit]],
+            })
         }
         frame = requestAnimationFrame(render)
 
         return () => {
             cancelAnimationFrame(frame)
             map.off("resize", resize)
-            map.off("move zoom", clear)
+            renderer.dispose()
             canvas.remove()
             container.classList.remove(playingClass)
             startDay.current = undefined
@@ -244,7 +218,7 @@ export const TimelineVideoLayer: FunctionComponent = () => {
         }
         // The selected day is read when the video starts, later changes stop it (see above)
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [availableDays, map, playing, setPlaybackDay, setPlaying, setSelectedDate, videoPlayback])
+    }, [availableDays, map, playing, setPlaybackDay, setPlaying, setSelectedDate, setVideoPlayback, videoPlayback])
 
     return null
 }
