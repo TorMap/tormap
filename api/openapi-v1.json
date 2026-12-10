@@ -742,6 +742,53 @@
         "summary" : "Returns where relays were on each day of a month (like 2024-05), as compact parallel arrays of location, type and the days each relay was online.",
         "tags" : [ "API v1" ]
       }
+    },
+    "/v1/timeline/{step}/{period}" : {
+      "get" : {
+        "operationId" : "getTimelineFrames",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "step",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "period",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimelineFramesV1Dto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Returns the frames of the timeline video for a step and period: days of a month (day/2024-05), weeks of a quarter (week/2024-Q2) or months of a year (month/2024). Each entry is a rounded location and relay type with the frames in which it was online.",
+        "tags" : [ "API v1" ]
+      }
     }
   },
   "components" : {
@@ -1227,6 +1274,60 @@
           }
         },
         "required" : [ "country", "fingerprint", "flags", "lat", "long" ]
+      },
+      "TimelineFramesV1Dto" : {
+        "type" : "object",
+        "description" : "Frames of the timeline video, with the locations and types of relays online in each frame.",
+        "properties" : {
+          "frames" : {
+            "type" : "array",
+            "description" : "The day of each frame, oldest first. At most 31 frames.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "latitudes" : {
+            "type" : "array",
+            "description" : "Latitude of each entry, rounded to 2 decimals.",
+            "items" : {
+              "type" : "number",
+              "format" : "double"
+            }
+          },
+          "longitudes" : {
+            "type" : "array",
+            "description" : "Longitude of each entry, rounded to 2 decimals.",
+            "items" : {
+              "type" : "number",
+              "format" : "double"
+            }
+          },
+          "online" : {
+            "type" : "array",
+            "description" : "Frames in which at least one relay of the entry was online, as bits: bit 0 (value 1) is the first frame.",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "period" : {
+            "type" : "string",
+            "description" : "The period: a month like 2024-05 (day), a quarter like 2024-Q2 (week) or a year like 2024 (month)."
+          },
+          "step" : {
+            "type" : "string",
+            "description" : "The step between frames: day, week or month."
+          },
+          "types" : {
+            "type" : "array",
+            "description" : "Type of each entry: 0 other, 1 guard, 2 exit.",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "frames", "latitudes", "longitudes", "online", "period", "step", "types" ]
       },
       "TimelineMonthV1Dto" : {
         "type" : "object",
