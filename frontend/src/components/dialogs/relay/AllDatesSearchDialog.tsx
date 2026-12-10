@@ -11,6 +11,7 @@ import {
     IconButton,
     InputLabel,
     List,
+    ListItem,
     ListItemButton,
     ListItemText,
     MenuItem,
@@ -192,30 +193,30 @@ export const AllDatesSearchDialog: FunctionComponent = () => {
                             const day = dayOfSearchResult(result, availableDays)
                             const autonomousSystem = result.autonomousSystemNumber ?
                                 ` · AS${result.autonomousSystemNumber}${result.autonomousSystemName ? ` ${result.autonomousSystemName}` : ""}` : ""
-                            return (
-                                <ListItemButton
-                                    key={result.fingerprint}
-                                    disabled={!day}
-                                    onClick={() => day && jump(result, day)}
-                                >
-                                    <ListItemText
-                                        primary={result.nickname}
-                                        secondary={
-                                            <>
-                                                <Box component="span" sx={{display: "block", overflowWrap: "anywhere"}}>
-                                                    {result.fingerprint}
-                                                </Box>
-                                                <Box component="span" sx={{display: "block"}}>
-                                                    {result.address}{autonomousSystem}
-                                                </Box>
-                                                <Box component="span" sx={{display: "block"}}>
-                                                    Seen {describeMonths(result)}{day ? `, shows ${day}` : ", no map data"}
-                                                </Box>
-                                            </>
-                                        }
-                                    />
-                                </ListItemButton>
+                            const details = (
+                                <ListItemText
+                                    primary={result.nickname}
+                                    secondary={
+                                        <>
+                                            <Box component="span" sx={{display: "block", overflowWrap: "anywhere"}}>
+                                                {result.fingerprint}
+                                            </Box>
+                                            <Box component="span" sx={{display: "block"}}>
+                                                {result.address}{autonomousSystem}
+                                            </Box>
+                                            <Box component="span" sx={{display: "block"}}>
+                                                Seen {describeMonths(result)}{day ? `, shows ${day}` : ", no map data"}
+                                            </Box>
+                                        </>
+                                    }
+                                />
                             )
+                            // Relays without map data are listed like the others, but can not be chosen
+                            return day ?
+                                <ListItemButton key={result.fingerprint} onClick={() => jump(result, day)}>
+                                    {details}
+                                </ListItemButton> :
+                                <ListItem key={result.fingerprint} aria-disabled="true">{details}</ListItem>
                         })}
                     </List>}
                 {current?.isLoading && <Box sx={{textAlign: "center", p: 2}}><CircularProgress color="inherit" size={22.5}/></Box>}

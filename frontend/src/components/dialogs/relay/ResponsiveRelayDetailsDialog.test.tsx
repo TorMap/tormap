@@ -516,6 +516,19 @@ describe("Search all dates", () => {
         expect(queries.at(-1)).toBe("address=192.0.2.&limit=50&offset=1")
     })
 
+    it("lists relays without map data like the others, but they can not be chosen", async () => {
+        mockBackend.onGet(searchPath, {
+            relays: [result({nickname: "oldrelay", day: "2006-06-10", months: ["2006-06"], firstMonth: "2006-06", lastMonth: "2006-06"})],
+            offset: 0, limit: 50, hasMore: false,
+        })
+        await openSearch("oldrelay")
+        const dialog = page.getByRole("dialog", {name: /^Search all dates/})
+        await expect.element(dialog.getByText("Seen 2006-06 (1 month), no map data")).toBeVisible()
+        await expect.element(dialog.getByRole("button", {name: /oldrelay/})).not.toBeInTheDocument()
+        const item = dialog.getByText("oldrelay", {exact: true}).element()
+        expect(getComputedStyle(item.closest("li")!).opacity).toBe("1")
+    })
+
     it("shows why the server rejected a search", async () => {
         mockBackend.onGet(searchPath, () => reply(400, {status: 400, message: "The fingerprint must be 4 to 40 hexadecimal characters."}))
         await openSearch("abc")
