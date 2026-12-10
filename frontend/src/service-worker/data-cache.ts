@@ -55,7 +55,7 @@ interface DataIndex {
 }
 
 // API v1 paths (api/openapi-v1.json). The only query strings allowed are a well-formed month, so keys stay bounded.
-const datePathPattern = /^\/v1\/(?:days\/(\d{4}-\d{2}-\d{2})\/relays|country-usage\/(\d{4}-\d{2}-\d{2}))$/
+const datePathPattern = /^\/v1\/(?:days\/(\d{4}-\d{2}-\d{2})\/relays|country-(?:usage|statistics)\/(\d{4}-\d{2}-\d{2}))$/
 const detailsPathPattern = /^\/v1\/(?:relays\/[0-9A-F]{40}\?month=\d{4}-\d{2}|autonomous-systems\/\d{4}-\d{2}|families\?month=\d{4}-\d{2})$/
 const listPaths = ["/v1/days", "/v1/statistics/daily-counts"]
 

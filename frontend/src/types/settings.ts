@@ -11,8 +11,9 @@ export interface Settings {
     aggregateCoordinates: boolean
     heatMap: boolean
 
-    // Estimated users per country
+    // Coloring of countries by Tor users or relays
     showCountryUsage: boolean
+    countryMetric: CountryMetric
 
     // Consensus weight
     sizeByWeight: boolean
@@ -23,6 +24,41 @@ export interface Settings {
     relayTypeColors: Record<RelayType, string>
     relaysMustHaveFlag: Record<RelayFlag, boolean>
 }
+
+/**
+ * What the countries are colored by
+ */
+export enum CountryMetric {
+    Users = "users",
+    UsersPerMillion = "usersPerMillion",
+    UsersPerInternetUser = "usersPerInternetUser",
+    RelaysPerMillion = "relaysPerMillion",
+}
+
+export interface CountryMetricOption {
+    metric: CountryMetric
+    label: string
+    description: string
+}
+
+// What countries can be colored by
+export const countryMetricOptions: CountryMetricOption[] = [{
+    metric: CountryMetric.Users,
+    label: "Tor users",
+    description: "The Tor Project's estimate of users that connect to Tor directly, based on the directory requests that relays report. Large countries have more users.",
+}, {
+    metric: CountryMetric.UsersPerMillion,
+    label: "Tor users per million inhabitants",
+    description: "Tor users relative to the population, so small and large countries can be compared.",
+}, {
+    metric: CountryMetric.UsersPerInternetUser,
+    label: "Share of internet users",
+    description: "Which share of the people using the internet use Tor, in percent. Population and internet users are from the World Bank, of the year of the day or the latest year with data.",
+}, {
+    metric: CountryMetric.RelaysPerMillion,
+    label: "Relays per million inhabitants",
+    description: "The relays shown on the map relative to the population, so the relay filters apply.",
+}]
 
 // Names of the settings inputs that need special handling when they change
 export const showRelayTypesInput = "showRelayTypesInput"

@@ -38,6 +38,7 @@ describe("matchDataRoute", () => {
         ["/v1/statistics/daily-counts", {group: "list", strategy: "network-first"}],
         ["/v1/days/2024-01-01/relays", {group: "date", date: "2024-01-01", strategy: "stale-while-revalidate"}],
         ["/v1/country-usage/2024-01-01", {group: "date", date: "2024-01-01", strategy: "stale-while-revalidate"}],
+        ["/v1/country-statistics/2024-01-01", {group: "date", date: "2024-01-01", strategy: "stale-while-revalidate"}],
         // The backend reprocesses the current and the previous month
         ["/v1/days/2026-09-01/relays", {group: "date", date: "2026-09-01", strategy: "network-first"}],
         ["/v1/days/2026-10-28/relays", {group: "date", date: "2026-10-28", strategy: "network-first"}],

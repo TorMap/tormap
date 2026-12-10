@@ -11,7 +11,7 @@ import {renderWithProviders} from "../../test/render";
 import {RelayType} from "../../types/relay";
 import {autonomousSystemSelectionAtom, familySelectionAtom, groupsOnMapAtom} from "../dialogs/group-selection-atoms";
 import {relaySearchOnMapAtom} from "../dialogs/relay/relay-details-atoms";
-import {CountryUsage, countryUsageAtom} from "../leaflet/country-usage-atoms";
+import {CountryUsage, countryLayerShownAtom, countryUsageAtom} from "../leaflet/country-usage-atoms";
 import {filteredRelaysAtom} from "../leaflet/LeafletLayers";
 import {AppSettings} from "./AppSettings";
 import {MapStats} from "./MapStats";
@@ -245,41 +245,60 @@ describe("AppSettings consensus weight", () => {
     })
 })
 
-const UsageState: FunctionComponent<{ usage?: CountryUsage }> = ({usage}) => {
+// Stands in for the layer: sets the estimates of the day and whether countries are colored
+const UsageState: FunctionComponent<{ usage?: CountryUsage, shown?: boolean }> = ({usage, shown = false}) => {
     const [, setCountryUsage] = useAtom(countryUsageAtom)
+    const [, setLayerShown] = useAtom(countryLayerShownAtom)
     const {settings} = useSettings()
     useEffect(() => setCountryUsage(usage), [usage, setCountryUsage])
-    return <output aria-label="usage setting">{String(settings.showCountryUsage)}</output>
+    useEffect(() => setLayerShown(shown), [shown, setLayerShown])
+    return <output aria-label="usage setting">{`${settings.showCountryUsage}:${settings.countryMetric}`}</output>
 }
 
 describe("AppSettings country usage", () => {
-    const openSection = () => page.getByRole("button", {name: "Tor users"}).click()
+    const openSection = () => page.getByRole("button", {name: "Countries"}).click()
     const enabled = {settings: {showCountryUsage: true}}
 
     it("toggles the layer", async () => {
         await renderWithProviders(<><AppSettings elevation={0}/><UsageState/></>)
         await openSection()
-        await expect.element(page.getByRole("status", {name: "usage setting"})).toHaveTextContent("false")
+        await expect.element(page.getByRole("status", {name: "usage setting"})).toHaveTextContent("false:users")
         await page.getByRole("switch", {name: "Color countries"}).click()
-        await expect.element(page.getByRole("status", {name: "usage setting"})).toHaveTextContent("true")
+        await expect.element(page.getByRole("status", {name: "usage setting"})).toHaveTextContent("true:users")
     })
 
-    it("always shows the color scale and the link, and explains the data in a tooltip", async () => {
+    it("chooses what the countries are colored by and explains it", async () => {
+        await renderWithProviders(<><AppSettings elevation={0}/><UsageState/></>, enabled)
+        await openSection()
+        await page.getByRole("combobox", {name: "By"}).click()
+        await page.getByRole("option", {name: "Share of internet users"}).click()
+        await expect.element(page.getByRole("status", {name: "usage setting"})).toHaveTextContent("true:usersPerInternetUser")
+        await expect.element(page.getByText(/Which share of the people using the internet use Tor/)).toBeVisible()
+        await expect.element(page.getByRole("img", {name: "Color scale from small share to large share"})).toBeVisible()
+        await expect.element(page.getByRole("link", {name: "Population data by the World Bank"})).toBeVisible()
+
+        await page.getByRole("combobox", {name: "By"}).click()
+        await page.getByRole("option", {name: "Relays per million inhabitants"}).click()
+        await expect.element(page.getByRole("status", {name: "usage setting"})).toHaveTextContent("true:relaysPerMillion")
+        await expect.element(page.getByRole("link", {name: "How Tor users are estimated"})).not.toBeInTheDocument()
+    })
+
+    it("always shows the color scale and the link, and explains the data", async () => {
         await renderWithProviders(<AppSettings elevation={0}/>)
         await openSection()
-        await expect.element(page.getByRole("img", {name: "Color scale from few to many users"})).toBeVisible()
+        await expect.element(page.getByRole("img", {name: "Color scale from few users to many users"})).toBeVisible()
         await expect.element(page.getByText("few users")).toBeVisible()
         await expect.element(page.getByText("many users")).toBeVisible()
-        await expect.element(page.getByRole("link", {name: "Learn more"})).toBeVisible()
-
-        await page.getByRole("switch", {name: "Color countries"}).hover()
-        await expect.element(page.getByRole("tooltip")).toHaveTextContent("An estimate by the Tor Project, based on the directory requests that relays report. It counts users that connect to Tor directly, not the traffic they cause.")
+        await expect.element(page.getByText("no data")).toBeVisible()
+        await expect.element(page.getByRole("link", {name: "How Tor users are estimated"})).toBeVisible()
+        await expect.element(page.getByRole("link", {name: "Population data by the World Bank"})).not.toBeInTheDocument()
+        await expect.element(page.getByText(/estimate of users that connect to Tor directly/)).toBeVisible()
     })
 
     it("greys out the scale while the layer is off or the day has no estimate", async () => {
-        const scale = () => page.getByRole("img", {name: "Color scale from few to many users"}).element().parentElement
+        const scale = () => page.getByRole("img", {name: "Color scale from few users to many users"}).element().parentElement
         const usage = {day: "2024-03-05", usage: [{country: "DE", users: 10, lower: null, upper: null, frac: 61}]}
-        await renderWithProviders(<><AppSettings elevation={0}/><UsageState usage={usage}/></>)
+        await renderWithProviders(<><AppSettings elevation={0}/><UsageState usage={usage} shown/></>)
         await openSection()
         expect(scale()?.getAttribute("aria-disabled")).toBe("true")
 
@@ -292,7 +311,7 @@ describe("AppSettings country usage", () => {
             <><AppSettings elevation={0}/><UsageState usage={{day: "2008-01-01", usage: []}}/></>, enabled
         )
         await openSection()
-        const scale = page.getByRole("img", {name: "Color scale from few to many users"}).element().parentElement
+        const scale = page.getByRole("img", {name: "Color scale from few users to many users"}).element().parentElement
         expect(scale?.getAttribute("aria-disabled")).toBe("true")
     })
 

@@ -4,10 +4,12 @@ import {describe, expect, it} from "vitest";
 import {page} from "vitest/browser";
 
 import {useDate} from "../../context/date-context";
-import {CountryUsageDto} from "../../dto/relay";
+import {CountryStatisticsDto, CountryUsageDto} from "../../dto/relay";
 import {mockBackend, networkError, reply} from "../../test/mock-backend";
 import {renderWithProviders} from "../../test/render";
+import {CountryMetric} from "../../types/settings";
 import {SnackbarMessage} from "../../types/ui";
+import {noDataColor} from "../../util/country-usage";
 import {countryUsageAtom} from "./country-usage-atoms";
 import {CountryUsageLayer} from "./CountryUsageLayer";
 import {MapContainer} from "./map";
@@ -23,7 +25,7 @@ const State = () => {
     return <output aria-label="usage">{countryUsage ? `${countryUsage.day}:${countryUsage.usage.length}` : "none"}</output>
 }
 
-const renderLayer = (enabled: boolean, day = "2024-03-05") => renderWithProviders(
+const renderLayer = (enabled: boolean, day = "2024-03-05", countryMetric = CountryMetric.Users) => renderWithProviders(
     <>
         <Day day={day}/>
         <MapContainer center={[30, 0]} zoom={3} style={{width: 600, height: 400}}>
@@ -31,8 +33,16 @@ const renderLayer = (enabled: boolean, day = "2024-03-05") => renderWithProvider
         </MapContainer>
         <State/>
     </>,
-    {settings: {showCountryUsage: enabled}}
+    {settings: {showCountryUsage: enabled, countryMetric}}
 )
+
+const statistics: CountryStatisticsDto[] = [
+    {country: "DE", population: 84_000_000, populationYear: 2023, internetUsersPercent: 92, internetUsersYear: 2023},
+    {country: "FR", population: 68_000_000, populationYear: 2023, internetUsersPercent: null, internetUsersYear: null},
+]
+
+const paths = () => Array.from(document.querySelectorAll<SVGPathElement>(".leaflet-countryUsage-pane path"))
+const coloredPaths = () => paths().filter(path => path.getAttribute("fill") !== noDataColor)
 
 const usage: CountryUsageDto[] = [
     {country: "DE", users: 1000, lower: 900, upper: 1100, frac: 70},
@@ -76,12 +86,13 @@ describe("CountryUsageLayer", () => {
         await expect.element(page.getByRole("status", {name: "usage"})).toHaveTextContent("none")
     })
 
-    it("colors the countries with an estimate on the map", async () => {
+    it("colors the countries with an estimate on the map, the others as having no data", async () => {
         mockBackend.onGet("/v1/country-usage/2024-03-05", usage)
         await renderLayer(true)
         await expect.element(page.getByRole("status", {name: "usage"})).toHaveTextContent("2024-03-05:2")
-        // Only the two countries with an estimate are drawn, in their own pane below the markers
-        await expect.poll(() => document.querySelectorAll(".leaflet-countryUsage-pane path").length).toBe(2)
+        // All countries are drawn in their own pane below the markers, only the two with an estimate in color
+        await expect.poll(() => coloredPaths().length).toBe(2)
+        expect(paths().length).toBeGreaterThan(100)
         const pane = document.querySelector<HTMLElement>(".leaflet-countryUsage-pane")!
         expect(pane.style.zIndex).toBe("350")
     })
@@ -89,8 +100,38 @@ describe("CountryUsageLayer", () => {
     it("removes the colors when the estimates are switched off", async () => {
         mockBackend.onGet("/v1/country-usage/2024-03-05", usage)
         const screen = await renderLayer(true)
-        await expect.poll(() => document.querySelectorAll(".leaflet-countryUsage-pane path").length).toBe(2)
+        await expect.poll(() => coloredPaths().length).toBe(2)
         await screen.unmount()
-        expect(document.querySelectorAll(".leaflet-countryUsage-pane path").length).toBe(0)
+        expect(paths().length).toBe(0)
+    })
+
+    it("loads the population for Tor users per inhabitant", async () => {
+        mockBackend.onGet("/v1/country-usage/2024-03-05", usage)
+        mockBackend.onGet("/v1/country-statistics/2024-03-05", statistics)
+        await renderLayer(true, "2024-03-05", CountryMetric.UsersPerMillion)
+        await expect.poll(() => coloredPaths().length).toBe(2)
+        expect([...mockBackend.requested].sort()).toEqual(["GET /v1/country-statistics/2024-03-05", "GET /v1/country-usage/2024-03-05"])
+    })
+
+    it("only colors countries with internet users for the share of internet users", async () => {
+        mockBackend.onGet("/v1/country-usage/2024-03-05", usage)
+        mockBackend.onGet("/v1/country-statistics/2024-03-05", statistics)
+        await renderLayer(true, "2024-03-05", CountryMetric.UsersPerInternetUser)
+        await expect.poll(() => coloredPaths().length).toBe(1)
+    })
+
+    it("does not need the estimates for relays per inhabitant", async () => {
+        mockBackend.onGet("/v1/country-statistics/2024-03-05", statistics)
+        await renderLayer(true, "2024-03-05", CountryMetric.RelaysPerMillion)
+        // Both countries have a population, without relays on the map they have 0 per inhabitant
+        await expect.poll(() => coloredPaths().length).toBe(2)
+        expect(mockBackend.requested).toEqual(["GET /v1/country-statistics/2024-03-05"])
+    })
+
+    it("tells the user when the population is not available", async () => {
+        mockBackend.onGet("/v1/country-statistics/2024-03-05", () => reply(404, {error: "Not Found"}))
+        await renderLayer(true, "2024-03-05", CountryMetric.RelaysPerMillion)
+        await expect.element(page.getByText(SnackbarMessage.CountryStatisticsUnavailable)).toBeVisible()
+        expect(paths().length).toBe(0)
     })
 })

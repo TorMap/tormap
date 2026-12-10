@@ -71,6 +71,24 @@ export interface CountryUsageDto {
     frac: number
 }
 
+/**
+ * Population and internet users of a country from the World Bank (`/v1/country-statistics/{day}`). The values are of
+ * the year of the requested day or, because the World Bank lags behind, the latest earlier year with a value.
+ */
+export interface CountryStatisticsDto {
+    /**
+     * ISO 3166-1 alpha-2 code in upper case
+     */
+    country: string
+    population?: number | null
+    populationYear?: number | null
+    /**
+     * The share of the population using the internet, from 0 to 100
+     */
+    internetUsersPercent?: number | null
+    internetUsersYear?: number | null
+}
+
 export interface DailyRelayCountDto {
     day: string
     total: number
