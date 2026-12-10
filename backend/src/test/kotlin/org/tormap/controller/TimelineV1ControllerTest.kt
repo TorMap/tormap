@@ -30,6 +30,8 @@ class TimelineV1ControllerTest(
     beforeEach {
         relayLocationRepository.deleteAll()
         cacheManager.getCache(CacheConfig.API_V1_TIMELINE_PER_MONTH)?.clear()
+        cacheManager.getCache(CacheConfig.API_V1_TIMELINE_FRAMES)?.clear()
+        cacheManager.getCache(CacheConfig.RELAY_LOCATION_DISTINCT_DAYS)?.clear()
     }
 
     fun save(day: Int, letter: Char, flags: Set<TorRelayFlag> = emptySet(), latitude: String = "50") =
@@ -85,5 +87,52 @@ class TimelineV1ControllerTest(
         listOf("2024-3", "+2024-03", "2024-13", "march").forEach {
             mockMvc.perform(get("/v1/timeline/$it")).andExpect(status().isBadRequest)
         }
+    }
+
+    "returns day frames merged per location and type" {
+        save(1, 'A', setOf(TorRelayFlag.Exit))
+        save(1, 'B', setOf(TorRelayFlag.Exit))
+        save(2, 'B', setOf(TorRelayFlag.Exit))
+        save(2, 'C')
+        save(5, 'D', latitude = "51")
+
+        mockMvc.perform(get("/v1/timeline/day/2024-03"))
+            .andExpect(status().isOk)
+            .andExpect(
+                content().json(
+                    """{"step": "day", "period": "2024-03", "frames": ["2024-03-01", "2024-03-02", "2024-03-05"],
+                    "latitudes": [50.0, 50.0, 51.0], "types": [0, 2, 0], "online": [2, 3, 4]}""",
+                ),
+            )
+    }
+
+    "returns the first day with data of each week and of each month" {
+        // Friday 1st, Monday 4th, Sunday 10th, Monday 11th
+        listOf(1, 4, 10, 11).forEach { save(it, 'A') }
+        relayLocationRepository.save(mockRelayLocation(LocalDate.of(2024, 5, 2), 'A'))
+        relayLocationRepository.save(mockRelayLocation(LocalDate.of(2024, 5, 3), 'B'))
+
+        mockMvc.perform(get("/v1/timeline/week/2024-Q1"))
+            .andExpect(status().isOk)
+            .andExpect(content().json("""{"frames": ["2024-03-01", "2024-03-04", "2024-03-11"], "online": [7]}"""))
+        mockMvc.perform(get("/v1/timeline/month/2024"))
+            .andExpect(status().isOk)
+            .andExpect(content().json("""{"frames": ["2024-03-01", "2024-05-02"], "online": [1, 2]}"""))
+    }
+
+    "caches frames of periods with data only" {
+        save(1, 'A')
+        mockMvc.perform(get("/v1/timeline/month/2024")).andExpect(status().isOk)
+        mockMvc.perform(get("/v1/timeline/month/2001"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.frames.length()").value(0))
+        val cache = cacheManager.getCache(CacheConfig.API_V1_TIMELINE_FRAMES)!!
+        cache.get("month/2024") shouldNotBe null
+        cache.get("month/2001") shouldBe null
+    }
+
+    "rejects malformed steps and periods" {
+        listOf("day/2024", "day/2024-3", "week/2024-03", "week/2024-Q5", "month/2024-03", "month/+2024", "year/2024")
+            .forEach { mockMvc.perform(get("/v1/timeline/$it")).andExpect(status().isBadRequest) }
     }
 })

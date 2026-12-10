@@ -148,4 +148,16 @@ class CacheServiceTest(
         timelineCache.get("2024-02") shouldBe null
         timelineCache.get("2024-03") shouldNotBe null
     }
+
+    "the timeline frames of reprocessed months are cleared for every step" {
+        val framesCache = cacheManager.getCache(CacheConfig.API_V1_TIMELINE_FRAMES)!!
+        listOf("day/2024-01", "week/2024-Q1", "month/2024", "day/2024-04").forEach {
+            framesCache.put(it, listOf<Any>())
+        }
+        cacheService.cacheRelayLocationsPerDay(setOf("2024-01")).get()
+        framesCache.get("day/2024-01") shouldBe null
+        framesCache.get("week/2024-Q1") shouldBe null
+        framesCache.get("month/2024") shouldBe null
+        framesCache.get("day/2024-04") shouldNotBe null
+    }
 })
