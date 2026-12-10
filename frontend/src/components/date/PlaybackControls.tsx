@@ -1,5 +1,5 @@
 import {Pause as PauseIcon, PlayArrow as PlayArrowIcon} from "@mui/icons-material";
-import {Box, Button, IconButton, Tooltip, Typography} from "@mui/material";
+import {Box, Button, IconButton, Tooltip} from "@mui/material";
 import {useAtom, useAtomValue} from "jotai";
 import {FunctionComponent} from "react";
 
@@ -10,6 +10,7 @@ import {preloadDayRelays} from "../../util/day-relays";
 import {nextPlaybackStep, playbackSteps, upcomingPlaybackDays} from "../../util/playback";
 import {preloadTimelineMonth} from "../../util/timeline-months";
 import {TrafficAnimationHint} from "../leaflet/TrafficAnimationHint";
+import {DayChipPicker} from "./DayChipPicker";
 import {playbackDayAtom, playbackStepAtom, playingAtom} from "./playback-atoms";
 
 interface Props {
@@ -64,9 +65,7 @@ export const PlaybackControls: FunctionComponent<Props> = ({showDay = false}) =>
                 </span>
             </Tooltip>
             {showDay && selectedDate ? (
-                <Typography variant={"body2"} sx={{fontVariantNumeric: "tabular-nums"}} aria-live={"off"}>
-                    {playbackDay ?? selectedDate}
-                </Typography>
+                <DayChipPicker shownDay={playbackDay ?? selectedDate}/>
             ) : null}
             <Tooltip title={"Step size while playing"} enterDelay={tooltipTimeDelay}>
                 <Button

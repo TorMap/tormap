@@ -472,3 +472,28 @@ describe("AppSettings relay types", () => {
         expect(colorInput.parentElement?.querySelector("svg")).not.toBeNull()
     })
 })
+
+describe("AppSettings sections", () => {
+    const section = (name: string) => page.getByRole("button", {name, exact: true})
+
+    it("remembers which sections the user opened and closed, also after a reload", async () => {
+        const screen = await renderWithProviders(<><AppSettings elevation={0}/><MapStats elevation={0} defaultExpanded={false}/></>)
+        await expect.element(section("Group relays by")).toHaveAttribute("aria-expanded", "true")
+        await expect.element(section("Relay size")).toHaveAttribute("aria-expanded", "false")
+
+        await section("Group relays by").click()
+        await section("Relay size").click()
+        await section("Stats").click()
+        await expect.element(section("Group relays by")).toHaveAttribute("aria-expanded", "false")
+        await screen.unmount()
+
+        // A new store reads the sections from local storage, like a reload of the page
+        await renderWithProviders(<><AppSettings elevation={0}/><MapStats elevation={0} defaultExpanded={false}/></>)
+        await expect.element(section("Group relays by")).toHaveAttribute("aria-expanded", "false")
+        await expect.element(section("Relay size")).toHaveAttribute("aria-expanded", "true")
+        await expect.element(section("Stats")).toHaveAttribute("aria-expanded", "true")
+        // Sections the user did not touch keep their default
+        await expect.element(section("Relay types")).toHaveAttribute("aria-expanded", "true")
+        await expect.element(section("Countries")).toHaveAttribute("aria-expanded", "false")
+    })
+})

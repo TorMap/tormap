@@ -3,6 +3,7 @@ import {Accordion, AccordionDetails, AccordionSummary, Button, FormControlLabel,
 import {FunctionComponent, useState} from "react";
 
 import {requestDataCache, useDataCacheState} from "../../pwa/data-cache";
+import {useExpandedSections} from "./expanded-sections";
 
 interface Props {
     elevation: number
@@ -13,7 +14,8 @@ interface Props {
  * the page, so browsers without one (e.g. Tor Browser) do not see it.
  */
 export const OfflineDataSettings: FunctionComponent<Props> = ({elevation}) => {
-    const [expanded, setExpanded] = useState(false)
+    // Opened and closed like the other sections, also after a reload
+    const {expanded, onChange} = useExpandedSections()("offline-data")
     // Reloaded when the section opens, as viewing days changes what is saved
     const [state, setState] = useDataCacheState(expanded)
     const [busy, setBusy] = useState(false)
@@ -29,7 +31,7 @@ export const OfflineDataSettings: FunctionComponent<Props> = ({elevation}) => {
     const savedDays = state.dates.length
 
     return (
-        <Accordion elevation={elevation} expanded={expanded} onChange={(_event, isExpanded) => setExpanded(isExpanded)}>
+        <Accordion elevation={elevation} expanded={expanded} onChange={onChange}>
             <AccordionSummary
                 expandIcon={<ExpandMoreIcon/>}
                 aria-controls="offline-data-content"
