@@ -9,7 +9,7 @@ buildscript {
 
 group = "org.tormap"
 // Shared with backend/build.gradle.kts and frontend/package.json: bump all three before tagging a release
-version = "4.5.0"
+version = "4.6.0"
 java.sourceCompatibility = JavaVersion.VERSION_25
 
 plugins {
