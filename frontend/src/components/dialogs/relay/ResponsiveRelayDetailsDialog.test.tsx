@@ -516,15 +516,23 @@ describe("Search all dates", () => {
         expect(queries.at(-1)).toBe("address=192.0.2.&limit=50&offset=1")
     })
 
-    it("lists relays without map data like the others, but they can not be chosen", async () => {
+    it("lists relays without map data below a separator that says why they can not be opened", async () => {
         mockBackend.onGet(searchPath, {
-            relays: [result({nickname: "oldrelay", day: "2006-06-10", months: ["2006-06"], firstMonth: "2006-06", lastMonth: "2006-06"})],
+            relays: [
+                result({fingerprint: fingerprintOf(40), nickname: "oldrelay", day: "2006-06-10", months: ["2006-06"], firstMonth: "2006-06", lastMonth: "2006-06"}),
+                result({nickname: "newrelay"}),
+            ],
             offset: 0, limit: 50, hasMore: false,
         })
         await openSearch("oldrelay")
         const dialog = page.getByRole("dialog", {name: /^Search all dates/})
-        await expect.element(dialog.getByText("Seen 2006-06 (1 month), no map data")).toBeVisible()
+        await expect.element(dialog.getByText("Seen 2006-06 (1 month)", {exact: true})).toBeVisible()
+        await expect.element(dialog.getByText(
+            "Not on the map: these relays were only seen before the map starts on 2023-05-20, so they can not be opened.")).toBeVisible()
         await expect.element(dialog.getByRole("button", {name: /oldrelay/})).not.toBeInTheDocument()
+        // The relay the map can show comes first, even though the server listed it second
+        const items = [...document.querySelectorAll('[aria-label="Relays found"] li, [aria-label="Relays found"] [role="button"]')]
+        expect(items[0].textContent).toContain("newrelay")
         const item = dialog.getByText("oldrelay", {exact: true}).element()
         expect(getComputedStyle(item.closest("li")!).opacity).toBe("1")
     })

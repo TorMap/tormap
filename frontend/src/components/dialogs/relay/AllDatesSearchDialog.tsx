@@ -1,4 +1,4 @@
-import {Close as CloseIcon} from "@mui/icons-material";
+import {Close as CloseIcon, InfoOutlined} from "@mui/icons-material";
 import {
     Alert,
     Box,
@@ -10,9 +10,11 @@ import {
     FormControl,
     IconButton,
     InputLabel,
+    Divider,
     List,
     ListItem,
     ListItemButton,
+    ListSubheader,
     ListItemText,
     MenuItem,
     Select,
@@ -65,6 +67,67 @@ const describeMonths = (result: RelaySearchResultDto) => {
     const count = result.months.length
     const range = result.firstMonth === result.lastMonth ? result.firstMonth : `${result.firstMonth} to ${result.lastMonth}`
     return `${range} (${count} ${count === 1 ? "month" : "months"})`
+}
+
+interface SearchResultsProps {
+    relays: RelaySearchResultDto[]
+    availableDays: string[]
+    jump: (result: RelaySearchResultDto, day: string) => void
+}
+
+/**
+ * The relays found, those the map can show first. Relays the map has no day for are listed below a separator that
+ * says why they can not be opened.
+ */
+const SearchResults: FunctionComponent<SearchResultsProps> = ({relays, availableDays, jump}) => {
+    const withDays = relays.map(result => ({result, day: dayOfSearchResult(result, availableDays)}))
+    const onMap = withDays.filter(({day}) => day)
+    const notOnMap = withDays.filter(({day}) => !day).map(({result}) => result)
+    const firstDay = availableDays[0]
+    const allBeforeMap = !!firstDay && notOnMap.every(result => result.lastMonth < firstDay.slice(0, 7))
+
+    const details = (result: RelaySearchResultDto, day?: string) => {
+        const autonomousSystem = result.autonomousSystemNumber ?
+            ` · AS${result.autonomousSystemNumber}${result.autonomousSystemName ? ` ${result.autonomousSystemName}` : ""}` : ""
+        return (
+            <ListItemText
+                primary={result.nickname}
+                slotProps={{primary: {color: day ? undefined : "text.secondary"}}}
+                secondary={
+                    <>
+                        <Box component="span" sx={{display: "block", overflowWrap: "anywhere"}}>{result.fingerprint}</Box>
+                        <Box component="span" sx={{display: "block"}}>{result.address}{autonomousSystem}</Box>
+                        <Box component="span" sx={{display: "block"}}>
+                            Seen {describeMonths(result)}{day && `, shows ${day}`}
+                        </Box>
+                    </>
+                }
+            />
+        )
+    }
+
+    return (
+        <List aria-label="Relays found">
+            {onMap.map(({result, day}) =>
+                <ListItemButton key={result.fingerprint} onClick={() => jump(result, day!)}>
+                    {details(result, day)}
+                </ListItemButton>
+            )}
+            {notOnMap.length > 0 &&
+                <>
+                    <Divider component="li" sx={{mt: onMap.length > 0 ? 1 : 0}}/>
+                    <ListSubheader disableSticky sx={{display: "flex", alignItems: "center", gap: 1, lineHeight: 1.5, py: 1.5, bgcolor: "transparent"}}>
+                        <InfoOutlined fontSize="small"/>
+                        {allBeforeMap ?
+                            `Not on the map: these relays were only seen before the map starts on ${firstDay}, so they can not be opened.` :
+                            "Not on the map: the map has no days in the months these relays were seen, so they can not be opened."}
+                    </ListSubheader>
+                    {notOnMap.map(result =>
+                        <ListItem key={result.fingerprint} aria-disabled="true">{details(result)}</ListItem>
+                    )}
+                </>}
+        </List>
+    )
 }
 
 /**
@@ -188,37 +251,7 @@ export const AllDatesSearchDialog: FunctionComponent = () => {
                 {current && !current.error && !current.isLoading && current.relays.length === 0 &&
                     <Box sx={{textAlign: "center", p: 2}}>No relays found</Box>}
                 {current && current.relays.length > 0 &&
-                    <List aria-label="Relays found">
-                        {current.relays.map(result => {
-                            const day = dayOfSearchResult(result, availableDays)
-                            const autonomousSystem = result.autonomousSystemNumber ?
-                                ` · AS${result.autonomousSystemNumber}${result.autonomousSystemName ? ` ${result.autonomousSystemName}` : ""}` : ""
-                            const details = (
-                                <ListItemText
-                                    primary={result.nickname}
-                                    secondary={
-                                        <>
-                                            <Box component="span" sx={{display: "block", overflowWrap: "anywhere"}}>
-                                                {result.fingerprint}
-                                            </Box>
-                                            <Box component="span" sx={{display: "block"}}>
-                                                {result.address}{autonomousSystem}
-                                            </Box>
-                                            <Box component="span" sx={{display: "block"}}>
-                                                Seen {describeMonths(result)}{day ? `, shows ${day}` : ", no map data"}
-                                            </Box>
-                                        </>
-                                    }
-                                />
-                            )
-                            // Relays without map data are listed like the others, but can not be chosen
-                            return day ?
-                                <ListItemButton key={result.fingerprint} onClick={() => jump(result, day)}>
-                                    {details}
-                                </ListItemButton> :
-                                <ListItem key={result.fingerprint} aria-disabled="true">{details}</ListItem>
-                        })}
-                    </List>}
+                    <SearchResults relays={current.relays} availableDays={availableDays} jump={jump}/>}
                 {current?.isLoading && <Box sx={{textAlign: "center", p: 2}}><CircularProgress color="inherit" size={22.5}/></Box>}
                 {current?.hasMore && !current.isLoading &&
                     <Button variant="outlined" fullWidth onClick={loadMore}>Show more relays</Button>}
