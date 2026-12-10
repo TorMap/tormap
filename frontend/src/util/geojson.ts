@@ -45,3 +45,37 @@ export function loadWorldFeatures(): Promise<CountryFeature[]> {
         })
     return worldFeatures
 }
+
+/**
+ * A point inside the main area of a country, e.g. for drawing something that starts in the country: the centroid of
+ * its largest polygon, so overseas territories (e.g. of France) and far islands do not pull it away. Undefined for a
+ * feature without polygons.
+ * @returns latitude and longitude
+ */
+export function countryAnchor(feature: CountryFeature): [number, number] | undefined {
+    const geometry = feature.geometry
+    const polygons = geometry.type === "Polygon"
+        ? [geometry.coordinates]
+        : geometry.type === "MultiPolygon" ? geometry.coordinates : []
+    let best: { area: number, lat: number, lng: number } | undefined
+    polygons.forEach(polygon => {
+        const ring = polygon[0]
+        if (!ring || ring.length < 3) return
+        // Shoelace formula on longitude and latitude, good enough to compare areas and find a centroid
+        let area = 0
+        let lng = 0
+        let lat = 0
+        for (let i = 0; i < ring.length; i++) {
+            const [x1, y1] = ring[i]
+            const [x2, y2] = ring[(i + 1) % ring.length]
+            const cross = x1 * y2 - x2 * y1
+            area += cross
+            lng += (x1 + x2) * cross
+            lat += (y1 + y2) * cross
+        }
+        if (area === 0) return
+        const centroid = {area: Math.abs(area / 2), lat: lat / (3 * area), lng: lng / (3 * area)}
+        if (!best || centroid.area > best.area) best = centroid
+    })
+    return best ? [best.lat, best.lng] : undefined
+}

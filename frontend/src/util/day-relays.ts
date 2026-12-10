@@ -11,6 +11,8 @@ export interface DayRelays {
     relays: RelayLocationDto[]
     /** When the service worker answered from its offline copy: the time the data was downloaded (ISO 8601) */
     cachedAt?: string
+    /** Whether the traffic of the day was already requested and added to the relays */
+    withTraffic?: boolean
 }
 
 interface Entry {
@@ -72,6 +74,14 @@ export function preloadDayRelays(day: string): void {
  * The relays of a day if they are already in memory, so they can be shown without waiting
  */
 export const loadedDayRelays = (day: string): DayRelays | undefined => freshEntry(day)?.loaded
+
+/**
+ * Keeps the relays of a day with their traffic, so the traffic is not requested again while the day is in memory
+ */
+export function storeDayRelaysWithTraffic(day: string, relays: RelayLocationDto[]): void {
+    const entry = freshEntry(day)
+    if (entry?.loaded) entry.loaded = {...entry.loaded, relays, withTraffic: true}
+}
 
 /**
  * Forgets all days, so they are requested again

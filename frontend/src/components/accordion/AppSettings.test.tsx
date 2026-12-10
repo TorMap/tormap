@@ -5,10 +5,12 @@ import {page} from "vitest/browser";
 
 import {defaultSettings} from "../../config";
 import {useSettings} from "../../context/settings-context";
+import {useStatistics} from "../../context/statistics-context";
 import {RelayLocationDto} from "../../dto/relay";
 import {makeRelay} from "../../test/fixtures";
 import {renderWithProviders} from "../../test/render";
 import {RelayType} from "../../types/relay";
+import {SizeMetric} from "../../util/relay-metrics";
 import {autonomousSystemSelectionAtom, familySelectionAtom, groupsOnMapAtom} from "../dialogs/group-selection-atoms";
 import {relaySearchOnMapAtom} from "../dialogs/relay/relay-details-atoms";
 import {CountryUsage, countryLayerShownAtom, countryUsageAtom} from "../leaflet/country-usage-atoms";
@@ -172,13 +174,13 @@ const weightState = () =>
     JSON.parse(page.getByRole("status", {name: "weight state"}).element().textContent ?? "{}")
 
 describe("AppSettings consensus weight", () => {
-    const openSection = () => page.getByRole("button", {name: "Consensus weight"}).click()
+    const openSection = () => page.getByRole("button", {name: "Relay size"}).click()
     const weightedRelays = [makeRelay({consensusWeight: 10})]
 
     it("explains that there are no weights for days without them", async () => {
         await renderWithProviders(<><AppSettings elevation={0}/><Weighted relays={[makeRelay()]}/></>)
         await openSection()
-        await expect.element(page.getByText("There are no consensus weights for this day yet.")).toBeVisible()
+        await expect.element(page.getByText("There is no consensus weight for this day yet.")).toBeVisible()
         await expect.element(page.getByRole("switch", {name: "Size relay markers"})).toBeDisabled()
     })
 
@@ -186,7 +188,9 @@ describe("AppSettings consensus weight", () => {
         await renderWithProviders(<><AppSettings elevation={0}/><Weighted relays={weightedRelays}/></>)
         await openSection()
         await page.getByRole("switch", {name: "Size relay markers"}).hover()
-        await expect.element(page.getByRole("tooltip")).toHaveTextContent("Sizes the markers by the weight directory authorities assign to a relay. Tor clients use it to pick relays, so it shows how likely a relay is picked, not how much traffic it carried.")
+        await expect.element(page.getByRole("tooltip")).toHaveTextContent("Sizes the markers by the consensus weight of the relays at a location.")
+        await page.getByRole("combobox", {name: "Size by"}).hover()
+        await expect.element(page.getByRole("tooltip")).toHaveTextContent("The weight directory authorities assign to a relay. Tor clients use it to pick relays, so it shows how likely a relay is picked, not how much traffic it carried.")
     })
 
     it("toggles the sizing once weights are available", async () => {
@@ -362,6 +366,67 @@ describe("MapStats", () => {
 
         await expect.element(screen.getByRole("rowheader", {name: "Exit relays"})).toBeVisible()
         await expect.element(screen.getByRole("rowheader", {name: "Countries"})).toBeVisible()
+    })
+    it("shows the observed bandwidth and the traffic only when there are values", async () => {
+        const screen = await renderWithProviders(<MapStats elevation={0} defaultExpanded={true}/>)
+        await expect.element(screen.getByRole("rowheader", {name: "Traffic"})).not.toBeInTheDocument()
+        await expect.element(screen.getByRole("rowheader", {name: "Observed bandwidth"})).not.toBeInTheDocument()
+    })
+
+    it("shows the summed observed bandwidth and traffic of the relays on the map", async () => {
+        const screen = await renderWithProviders(<><MapStats elevation={0} defaultExpanded={true}/><Stats/></>)
+        await expect.element(screen.getByRole("row", {name: /Observed bandwidth 1.00 Gbit\/s/})).toBeVisible()
+        await expect.element(screen.getByRole("row", {name: /Traffic 5.20 PB/})).toBeVisible()
+    })
+})
+
+const Stats = () => {
+    const {setStatistics} = useStatistics()
+    useEffect(() => setStatistics({
+        relayGuardCount: 1, relayExitCount: 1, relayOtherCount: 1, familyCount: 0, countryCount: 1,
+        autonomousSystemCount: 1, bandwidthObserved: 125_000_000, writtenBytes: 5_200_000_000_000_000,
+    }), [setStatistics])
+    return null
+}
+
+const SizeState = () => {
+    const {settings} = useSettings()
+    return <output aria-label="size state">{`${settings.sizeMetric}:${settings.showTrafficAnimation}`}</output>
+}
+
+describe("AppSettings relay size and traffic animation", () => {
+    it("sizes the markers by the traffic of the day", async () => {
+        await renderWithProviders(<><AppSettings elevation={0}/><SizeState/><Weighted relays={[makeRelay({writtenBytes: 5})]}/></>)
+        await page.getByRole("button", {name: "Relay size"}).click()
+        await page.getByRole("combobox", {name: "Size by"}).click()
+        await page.getByRole("option", {name: "Traffic"}).click()
+        await expect.element(page.getByRole("status", {name: "size state"})).toHaveTextContent("traffic:false")
+        await page.getByRole("combobox", {name: "Size by"}).hover()
+        await expect.element(page.getByRole("tooltip")).toHaveTextContent("The bytes a relay wrote on the selected day (UTC), as it reported in its extra-info descriptors. The latest day may not be complete yet.")
+        await expect.element(page.getByRole("switch", {name: "Size relay markers"})).toBeEnabled()
+    })
+
+    it("explains a day without traffic", async () => {
+        await renderWithProviders(
+            <><AppSettings elevation={0}/><Weighted relays={[makeRelay({consensusWeight: 5})]}/></>,
+            {settings: {sizeMetric: SizeMetric.Traffic}},
+        )
+        await page.getByRole("button", {name: "Relay size"}).click()
+        await expect.element(page.getByText("There is no traffic for this day yet.")).toBeVisible()
+    })
+
+    it("turns the simulated traffic on and says that it is a simulation", async () => {
+        await renderWithProviders(<><AppSettings elevation={0}/><SizeState/></>)
+        // The section is the first one and open, the switch is off
+        expect(document.querySelector(".heading")?.textContent).toBe("Traffic animation")
+        await expect.element(page.getByRole("button", {name: "Traffic animation"})).toHaveAttribute("aria-expanded", "true")
+        await expect.element(page.getByRole("switch", {name: "Simulate traffic"})).not.toBeChecked()
+        // The explanation is in the tooltip, not in the panel
+        await expect.element(page.getByText(/A simulation, not real connections/)).not.toBeInTheDocument()
+        await page.getByRole("switch", {name: "Simulate traffic"}).hover()
+        await expect.element(page.getByRole("tooltip")).toHaveTextContent("A simulation, not real connections: circuits are built like Tor clients do, from the consensus weights of the day. Clients start in countries by the estimated Tor users, and the number of circuits follows the traffic relays reported (one circuit per second for each GB/s).")
+        await page.getByRole("switch", {name: "Simulate traffic"}).click()
+        await expect.element(page.getByRole("status", {name: "size state"})).toHaveTextContent("consensusWeight:true")
     })
 })
 

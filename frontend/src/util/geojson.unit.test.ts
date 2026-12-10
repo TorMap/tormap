@@ -2,7 +2,7 @@ import {describe, expect, it} from "vitest";
 
 import countryMeta from "../resources/country-meta.json";
 import worldGeoData from "../resources/world.geo.json";
-import {getFullCountryName, getUniqueCountryColor, loadWorldFeatures} from "./geojson";
+import {countryAnchor, CountryFeature, getFullCountryName, getUniqueCountryColor, loadWorldFeatures} from "./geojson";
 
 describe("getUniqueCountryColor", () => {
     it("returns the map color of a known country", () => {
@@ -52,5 +52,28 @@ describe("loadWorldFeatures", () => {
         expect(features.length).toBe(countryMeta.length)
         expect(features.find(feature => feature.properties.iso_a2 === "DE")?.geometry).toBeDefined()
         expect(await loadWorldFeatures()).toBe(features)
+    })
+})
+
+describe("countryAnchor", () => {
+    const square = (x: number, y: number, size: number) =>
+        [[[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]]]
+
+    it("returns the centroid of the largest polygon", () => {
+        const feature = {
+            type: "Feature",
+            properties: {iso_a2: "FR"},
+            geometry: {type: "MultiPolygon", coordinates: [square(100, 0, 1), square(0, 40, 10)]},
+        } as unknown as CountryFeature
+        const [lat, lng] = countryAnchor(feature)!
+        expect(lat).toBeCloseTo(45)
+        expect(lng).toBeCloseTo(5)
+    })
+
+    it("handles a single polygon and features without area", () => {
+        const polygon = {type: "Feature", properties: {iso_a2: "DE"}, geometry: {type: "Polygon", coordinates: square(0, 0, 2)}} as unknown as CountryFeature
+        expect(countryAnchor(polygon)).toEqual([1, 1])
+        const point = {type: "Feature", properties: {iso_a2: "XX"}, geometry: {type: "Point", coordinates: [0, 0]}} as unknown as CountryFeature
+        expect(countryAnchor(point)).toBeUndefined()
     })
 })

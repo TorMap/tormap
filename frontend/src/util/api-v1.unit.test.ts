@@ -1,7 +1,8 @@
 import {describe, expect, it} from "vitest";
 
 import {RelayFlag} from "../types/relay";
-import {monthOfDay, relayDetailsPath, toFamilyIdentifier, toRelayLocation} from "./api-v1";
+import {monthOfDay, relayDetailsPath, toFamilyIdentifier, toRelayLocation, withTraffic} from "./api-v1";
+import {makeRelay} from "../test/fixtures";
 
 const fingerprint = "A".repeat(40)
 
@@ -55,5 +56,28 @@ describe("toFamilyIdentifier", () => {
 describe("paths", () => {
     it("requests relay details by fingerprint for the month of a day", () => {
         expect(relayDetailsPath(fingerprint, monthOfDay("2024-05-17"))).toBe(`/v1/relays/${fingerprint}?month=2024-05`)
+    })
+})
+
+describe("observed bandwidth and traffic", () => {
+    it("keeps the observed bandwidth of a relay", () => {
+        const relay = toRelayLocation({
+            fingerprint, country: "DE", lat: 0, long: 0, flags: [], bandwidthObserved: 125000,
+        })
+        expect(relay.observedBandwidth).toBe(125000)
+    })
+
+    it("adds the traffic of the day to the matching relays", () => {
+        const relays = [makeRelay({fingerprint: "A".repeat(40)}), makeRelay({fingerprint: "B".repeat(40)})]
+        const merged = withTraffic(relays, [{fingerprint: "A".repeat(40), readBytes: 10, writtenBytes: 20}])
+        expect(merged[0]).toMatchObject({readBytes: 10, writtenBytes: 20})
+        expect(merged[1].writtenBytes).toBeUndefined()
+        expect(relays[0].writtenBytes).toBeUndefined()
+    })
+
+    it("leaves the relays unchanged without traffic", () => {
+        const relays = [makeRelay()]
+        expect(withTraffic(relays, undefined)).toBe(relays)
+        expect(withTraffic(relays, [])).toBe(relays)
     })
 })

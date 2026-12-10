@@ -26,6 +26,7 @@ describe("App", () => {
     beforeEach(() => {
         // Requested by the timeline of the large overlay
         mockBackend.onGet("/v1/statistics/daily-counts", [])
+        mockBackend.onGet(/^\/v1\/days\/[\d-]+\/traffic$/, [])
         mockBackend.onGet("/v1/events", [])
     })
 
@@ -37,6 +38,7 @@ describe("App", () => {
         await vi.waitFor(() => expect(mockBackend.requested).toEqual([
             "GET /v1/days",
             "GET /v1/days/2024-01-02/relays",
+            "GET /v1/days/2024-01-02/traffic",
         ]))
     })
 

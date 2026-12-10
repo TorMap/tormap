@@ -1,4 +1,5 @@
 import {
+    Animation as AnimationIcon,
     BubbleChart as BubbleChartIcon,
     DirectionsRun as DirectionsRunIcon,
     Functions as FunctionsIcon,
@@ -6,6 +7,8 @@ import {
     Lan as LanIcon,
     Public as PublicIcon,
     Security as SecurityIcon,
+    Speed as SpeedIcon,
+    SwapHoriz as SwapHorizIcon,
     Timeline as TimelineIcon,
     Whatshot as WhatshotIcon,
 } from "@mui/icons-material";
@@ -37,3 +40,6 @@ export const AutonomousSystemIcon = <LanIcon/>
 export const EarthIcon = <PublicIcon/>
 export const CoordinatesIcon = <BubbleChartIcon/>
 export const HeatmapIcon = <WhatshotIcon/>
+export const BandwidthIcon = <SpeedIcon/>
+export const TrafficIcon = <SwapHorizIcon/>
+export const TrafficAnimationIcon = <AnimationIcon/>

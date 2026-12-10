@@ -4,6 +4,7 @@ import {makeSettings} from "../test/fixtures";
 import {RelayFlag, RelayType} from "../types/relay";
 import {CountryMetric} from "../types/settings";
 import {parseStoredSettings} from "./settings-storage";
+import {SizeMetric} from "./relay-metrics";
 
 describe("parseStoredSettings", () => {
     const defaults = makeSettings()
@@ -82,6 +83,16 @@ describe("parseStoredSettings consensus weight settings", () => {
 
     it("ignores a sizing that is not a boolean", () => {
         expect(parseStoredSettings(JSON.stringify({sizeByWeight: "yes"}), defaults).sizeByWeight).toBe(false)
+    })
+
+    it("restores a known size metric and ignores others", () => {
+        expect(parseStoredSettings(JSON.stringify({sizeMetric: "traffic"}), defaults).sizeMetric).toBe(SizeMetric.Traffic)
+        expect(parseStoredSettings(JSON.stringify({sizeMetric: "speed"}), defaults).sizeMetric).toBe(SizeMetric.ConsensusWeight)
+    })
+
+    it("restores the traffic animation only as a boolean", () => {
+        expect(parseStoredSettings(JSON.stringify({showTrafficAnimation: true}), defaults).showTrafficAnimation).toBe(true)
+        expect(parseStoredSettings(JSON.stringify({showTrafficAnimation: 1}), defaults).showTrafficAnimation).toBe(false)
     })
 })
 

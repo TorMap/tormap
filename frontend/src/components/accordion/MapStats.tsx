@@ -16,13 +16,16 @@ import {useSettings} from "../../context/settings-context";
 import {useStatistics} from "../../context/statistics-context";
 import {
     AutonomousSystemIcon,
+    BandwidthIcon,
     EarthIcon,
     RelayFamilyIcon,
     RelayTypeIcon,
-    TotalRelaysIcon
+    TotalRelaysIcon,
+    TrafficIcon
 } from "../../types/icons";
 import {RelayType} from "../../types/relay";
 import {getFullCountryName} from "../../util/geojson";
+import {formatBandwidth, formatBytes} from "../../util/relay-metrics";
 
 interface Props {
     /**
@@ -59,6 +62,23 @@ export const MapStats: FunctionComponent<Props> = ({defaultExpanded, elevation})
         {icon: EarthIcon, title: "Countries", value: statistics.countryCount},
         {icon: AutonomousSystemIcon, title: "AS", value: statistics.autonomousSystemCount},
     ]
+    // Only shown when the backend provides them, older backends and days without traffic have none
+    if (statistics.bandwidthObserved !== undefined) {
+        rows.push({
+            icon: BandwidthIcon,
+            title: "Observed bandwidth",
+            value: formatBandwidth(statistics.bandwidthObserved),
+            tooltip: "The bandwidth the relays report they could sustain, summed. Self-reported capacity, not measured traffic.",
+        })
+    }
+    if (statistics.writtenBytes !== undefined) {
+        rows.push({
+            icon: TrafficIcon,
+            title: "Traffic",
+            value: formatBytes(statistics.writtenBytes),
+            tooltip: "The bytes the relays wrote on the selected day (UTC), as they reported in their extra-info descriptors. The latest day may not be complete yet.",
+        })
+    }
 
     return (
         <>
@@ -78,7 +98,7 @@ export const MapStats: FunctionComponent<Props> = ({defaultExpanded, elevation})
                     <Table size={"small"}>
                         <TableBody>
                             {rows.map(statsRow =>
-                                <TableRow key={statsRow.title}>
+                                <TableRow key={statsRow.title} title={statsRow.tooltip}>
                                     <TableCell component="th" scope="row">
                                         <Box sx={{display: "flex", alignItems: "center", gap: 2}}>
                                             {statsRow.icon}
@@ -102,4 +122,5 @@ interface StatsRow {
     icon: ReactElement
     title: string
     value: string | number
+    tooltip?: string
 }

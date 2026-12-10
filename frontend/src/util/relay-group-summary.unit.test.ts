@@ -17,7 +17,18 @@ describe("summarizeRelays", () => {
             countryCount: 2,
             consensusWeight: 40,
             consensusWeightShare: 0.5,
+            bandwidthObserved: undefined,
+            writtenBytes: undefined,
         })
+    })
+
+    it("sums the observed bandwidth and the traffic of its relays", () => {
+        const summary = summarizeRelays([
+            makeRelay({observedBandwidth: 100, writtenBytes: 1000}),
+            makeRelay({observedBandwidth: 50}),
+        ], 0)
+        expect(summary.bandwidthObserved).toBe(150)
+        expect(summary.writtenBytes).toBe(1000)
     })
 
     it("has no weight without any weight of its relays", () => {
@@ -31,6 +42,6 @@ describe("summarizeRelays", () => {
     })
 
     it("summarizes no relays", () => {
-        expect(summarizeRelays([], 10)).toEqual({relayCount: 0, exitCount: 0, countryCount: 0, consensusWeight: undefined, consensusWeightShare: undefined})
+        expect(summarizeRelays([], 10)).toEqual({relayCount: 0, exitCount: 0, countryCount: 0, consensusWeight: undefined, consensusWeightShare: undefined, bandwidthObserved: undefined, writtenBytes: undefined})
     })
 })

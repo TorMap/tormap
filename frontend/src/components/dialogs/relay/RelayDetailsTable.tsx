@@ -6,6 +6,7 @@ import {ExternalLink} from "../../link/ExternalLink";
 import {SelectFamilyButton} from "../../buttons/SelectFamilyButton";
 import {RelayIdentifierDto} from "../../../dto/relay";
 import {RelayMonths} from "./RelayMonths";
+import {formatBytes} from "../../../util/relay-metrics";
 
 interface Props {
     relayDetailsMatch: RelayDetailsMatch
@@ -44,6 +45,12 @@ export const RelayDetailsTable: FunctionComponent<Props> = ({relayDetailsMatch, 
         {name: "Bandwidth for short intervals", value: formatBytesToMBPerSecond(relayDetailsMatch.bandwidthBurst)},
         {name: "Bandwidth for long periods", value: formatBytesToMBPerSecond(relayDetailsMatch.bandwidthRate)},
         {name: "Bandwidth observed", value: formatBytesToMBPerSecond(relayDetailsMatch.bandwidthObserved)},
+        {
+            name: "Traffic on the selected day",
+            value: relayDetailsMatch.writtenBytes != null && relayDetailsMatch.readBytes != null
+                ? `${formatBytes(relayDetailsMatch.writtenBytes)} written, ${formatBytes(relayDetailsMatch.readBytes)} read`
+                : undefined,
+        },
         {name: "Supported protocols", value: relayDetailsMatch.protocols},
         {name: "Allows single hop exit", value: formatBoolean(relayDetailsMatch.allowSingleHopExits)},
         {name: "Is hibernating", value: formatBoolean(relayDetailsMatch.hibernating)},

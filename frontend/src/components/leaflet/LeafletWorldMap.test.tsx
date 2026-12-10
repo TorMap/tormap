@@ -1,10 +1,10 @@
 import {useAtomValue} from "jotai";
 import {useEffect} from "react";
-import {afterEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
 import {useDate} from "../../context/date-context";
 import {makeApiRelays} from "../../test/fixtures";
-import {deferred, mockBackend, networkError} from "../../test/mock-backend";
+import {deferred, mockBackend, networkError, reply} from "../../test/mock-backend";
 import {renderWithProviders} from "../../test/render";
 import {SnackbarMessage} from "../../types/ui";
 import {filteredRelaysAtom} from "./LeafletLayers";
@@ -40,6 +40,10 @@ const Harness = ({availableDays, setIsLoading}: { availableDays: string[], setIs
 }
 
 describe("LeafletWorldMap", () => {
+    beforeEach(() => {
+        mockBackend.onGet(/^\/v1\/days\/[\d-]+\/traffic$/, [])
+    })
+
     afterEach(() => {
         vi.useRealTimers()
     })
@@ -50,7 +54,9 @@ describe("LeafletWorldMap", () => {
         const screen = await renderWithProviders(<Harness availableDays={days} setIsLoading={setIsLoading}/>)
 
         await expect.element(screen.getByText("shown=3")).toBeVisible()
-        expect(mockBackend.requested).toEqual(["GET /v1/days/2024-01-02/relays"])
+        // The traffic is requested once the day stayed selected for a moment
+        await vi.waitFor(() => expect(mockBackend.requested)
+            .toEqual(["GET /v1/days/2024-01-02/relays", "GET /v1/days/2024-01-02/traffic"]))
         expect(setIsLoading.mock.calls.map(([loading]) => loading)).toEqual([true, false])
     })
 
@@ -115,6 +121,7 @@ describe("LeafletWorldMap", () => {
         mockBackend.onGet("/v1/days/2024-01-02/relays", () => latest.promise)
         mockBackend.onGet("/v1/days/2024-01-01/relays", () => first.promise)
         const screen = await renderWithProviders(<Harness availableDays={days} setIsLoading={vi.fn()}/>)
+        // The traffic is only requested after the relays of a day were shown
         await vi.waitFor(() => expect(mockBackend.requested).toHaveLength(1))
 
         // The user picks another day while the first request is still running
@@ -129,4 +136,29 @@ describe("LeafletWorldMap", () => {
         await new Promise(resolve => setTimeout(resolve, 50))
         await expect.element(screen.getByText("shown=1")).toBeVisible()
     })
+
+    it("adds the traffic of the day to its relays once it arrived", async () => {
+        const relays = makeApiRelays(2)
+        mockBackend.onGet("/v1/days/2024-01-02/relays", relays)
+        mockBackend.onGet("/v1/days/2024-01-02/traffic", [{fingerprint: relays[0].fingerprint, readBytes: 5, writtenBytes: 7}])
+        const screen = await renderWithProviders(<TrafficHarness/>)
+        await expect.element(screen.getByText("written=7")).toBeVisible()
+    })
+
+    it("shows the relays without traffic if the backend has none", async () => {
+        mockBackend.onGet("/v1/days/2024-01-02/relays", makeApiRelays(2))
+        mockBackend.onGet("/v1/days/2024-01-02/traffic", reply(404))
+        const screen = await renderWithProviders(<TrafficHarness/>)
+        await expect.element(screen.getByText("shown=2")).toBeVisible()
+        await expect.element(screen.getByText("written=0")).toBeVisible()
+    })
 })
+
+const TrafficHarness = () => {
+    const filteredRelays = useAtomValue(filteredRelaysAtom)
+    const written = filteredRelays.reduce((sum, relay) => sum + (relay.writtenBytes ?? 0), 0)
+    return <>
+        <Harness availableDays={days} setIsLoading={() => undefined}/>
+        <span style={{position: "fixed", top: 40, left: 0, zIndex: 10000}}>{`written=${written}`}</span>
+    </>
+}

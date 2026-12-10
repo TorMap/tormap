@@ -14,11 +14,11 @@ import {
     Tooltip,
     Typography,
 } from "@mui/material";
-import {FunctionComponent, ReactNode} from "react";
+import {FunctionComponent, ReactNode, useState} from "react";
 
 import {defaultSettings, tooltipTimeDelay} from "../../config";
 import {useSettings} from "../../context/settings-context";
-import {AutonomousSystemIcon, CoordinatesIcon, EarthIcon, HeatmapIcon, RelayFamilyIcon} from "../../types/icons";
+import {AutonomousSystemIcon, CoordinatesIcon, EarthIcon, HeatmapIcon, RelayFamilyIcon, TrafficAnimationIcon} from "../../types/icons";
 import {RelayFlagLabel, RelayType, RelayTypeLabel, RelayTypeTooltip} from "../../types/relay";
 import {
     CountryMetric,
@@ -41,6 +41,13 @@ import {countryLayerShownAtom, countryUsageAtom} from "../leaflet/country-usage-
 import {filteredRelaysAtom, shownRelayCountAtom} from "../leaflet/LeafletLayers";
 import {OfflineDataSettings} from "./OfflineDataSettings";
 import {RelayTypeColorInput} from "./RelayTypeColorInput";
+import {metricAvailable, SizeMetric, sizeMetricOptions} from "../../util/relay-metrics";
+import {prefersReducedMotion, trafficAnimationBasisAtom} from "../leaflet/TrafficAnimationLayer";
+
+const circuitsPerSecondLabel = (circuitsPerSecond: number): string => {
+    const rounded = Math.round(circuitsPerSecond)
+    return `${rounded} ${rounded === 1 ? "circuit" : "circuits"} per second`
+}
 
 interface Props {
     elevation: number
@@ -131,6 +138,8 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
     const [filteredRelays] = useAtom(filteredRelaysAtom)
     const [relaySearchOnMap, setRelaySearchOnMap] = useAtom(relaySearchOnMapAtom)
     const [countryUsage] = useAtom(countryUsageAtom)
+    const [trafficAnimationBasis] = useAtom(trafficAnimationBasisAtom)
+    const [reducedMotion] = useState(prefersReducedMotion)
     const [countryLayerShown] = useAtom(countryLayerShownAtom)
     const [shownRelayCount] = useAtom(shownRelayCountAtom)
     const [groupsOnMap] = useAtom(groupsOnMapAtom)
@@ -141,8 +150,9 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
     const nameOfSetting = nameOfFactory<Settings>()
     const {ariaKeyShortcuts, keys: shortcutKeys} = searchShortcut()
     const relayTypes = [RelayType.Exit, RelayType.Guard, RelayType.Other]
-    // Days that were not reprocessed yet have no weights, then the weight settings would do nothing
-    const weightsAvailable = filteredRelays.some(relay => relay.consensusWeight != null)
+    // Days without values for the chosen metric (e.g. no traffic yet) can not size the markers
+    const weightsAvailable = metricAvailable(filteredRelays, settings.sizeMetric)
+    const sizeMetricOption = sizeMetricOptions.find(option => option.metric === settings.sizeMetric) ?? sizeMetricOptions[0]
     // The scale only explains the map while the countries are colored
     const usageScaleActive = settings.showCountryUsage && countryLayerShown
     const usesEstimates = settings.countryMetric !== CountryMetric.RelaysPerMillion
@@ -220,7 +230,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                 </RelayLimitInfo>}
             {weightLimitActive &&
                 <RelayLimitInfo onShowAll={() => setSettings({...settings, topRelayCount: undefined})}>
-                    Top consensus weight: {shownRelayCount.shown}/{shownRelayCount.total} relays
+                    Top {sizeMetricOption.label.toLowerCase()}: {shownRelayCount.shown}/{shownRelayCount.total} relays
                 </RelayLimitInfo>}
             {hiddenRelayTypes.length > 0 &&
                 <RelayLimitInfo onShowAll={() => setSettings({
@@ -230,6 +240,57 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     {shownRelayTypes.length > 0 ? `Only ${shownRelayTypes.map(type => RelayTypeLabel[type]).join(", ")}` : "No relay types"}
                     : {shownRelayCount.shown}/{shownRelayCount.total} relays
                 </RelayLimitInfo>}
+            <Accordion elevation={elevation} defaultExpanded>
+                <AccordionSummary
+                    expandIcon={<ExpandMoreIcon/>}
+                    aria-controls="traffic-animation-content"
+                    id="traffic-animation-header"
+                >
+                    <Typography className={"heading"}>Traffic animation</Typography>
+                </AccordionSummary>
+                <AccordionDetails sx={detailsSx}>
+                    <FormGroup>
+                        <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between"}}>
+                            <Tooltip
+                                title={reducedMotion
+                                    ? "Off, because your device asks for reduced motion."
+                                    : "A simulation, not real connections: circuits are built like Tor clients do, from the consensus weights of the day. Clients start in countries by the estimated Tor users, and the number of circuits follows the traffic relays reported (one circuit per second for each GB/s)."}
+                                placement={"left"}
+                                enterDelay={tooltipTimeDelay}
+                                describeChild
+                            >
+                                <FormControlLabel
+                                    control={<Switch checked={settings.showTrafficAnimation} onChange={changeSettings}
+                                                     disabled={reducedMotion}/>}
+                                    label={"Simulate traffic"}
+                                    name={nameOfSetting("showTrafficAnimation")}
+                                />
+                            </Tooltip>
+                            {TrafficAnimationIcon}
+                        </Box>
+                    </FormGroup>
+                    {settings.showTrafficAnimation && trafficAnimationBasis &&
+                        <Tooltip
+                            title={[
+                                trafficAnimationBasis.measuredTraffic
+                                    ? "Scaled by the traffic relays reported for this day."
+                                    : "Scaled by the observed bandwidth, because this day has no reported traffic.",
+                                trafficAnimationBasis.bandwidthWeights
+                                    ? "Relays are picked by consensus and bandwidth weights."
+                                    : "This day has no bandwidth weights, only consensus weights are used.",
+                                trafficAnimationBasis.userEstimates
+                                    ? "Clients start in countries by the estimated Tor users."
+                                    : "Without user estimates, clients start in countries with relays.",
+                            ].join(" ")}
+                            placement={"left"}
+                            enterDelay={tooltipTimeDelay}
+                        >
+                            <Typography variant="body2" sx={{mt: 1}} tabIndex={0}>
+                                {circuitsPerSecondLabel(trafficAnimationBasis.circuitsPerSecond)}
+                            </Typography>
+                        </Tooltip>}
+                </AccordionDetails>
+            </Accordion>
             <Accordion elevation={elevation} defaultExpanded>
                 <AccordionSummary
                     expandIcon={<ExpandMoreIcon/>}
@@ -266,12 +327,31 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                     aria-controls="consensus-weight-content"
                     id="consensus-weight-header"
                 >
-                    <Typography className={"heading"}>Consensus weight</Typography>
+                    <Typography className={"heading"}>Relay size</Typography>
                 </AccordionSummary>
                 <AccordionDetails sx={detailsSx}>
                     <FormGroup>
                         <Tooltip
-                            title={"Sizes the markers by the weight directory authorities assign to a relay. Tor clients use it to pick relays, so it shows how likely a relay is picked, not how much traffic it carried."}
+                            title={sizeMetricOption.description}
+                            placement={"left"}
+                            enterDelay={tooltipTimeDelay}
+                            describeChild
+                        >
+                            <TextField
+                                select
+                                size="small"
+                                label="Size by"
+                                value={settings.sizeMetric}
+                                onChange={event => setSettings({...settings, sizeMetric: event.target.value as SizeMetric})}
+                                sx={{mb: 1}}
+                            >
+                                {sizeMetricOptions.map(option =>
+                                    <MenuItem key={option.metric} value={option.metric}>{option.label}</MenuItem>
+                                )}
+                            </TextField>
+                        </Tooltip>
+                        <Tooltip
+                            title={`Sizes the markers by the ${sizeMetricOption.label.toLowerCase()} of the relays at a location.`}
                             placement={"left"}
                             enterDelay={tooltipTimeDelay}
                             describeChild
@@ -284,7 +364,7 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                         </Tooltip>
                         {!weightsAvailable &&
                             <Typography variant="body1" sx={{my: 1}}>
-                                There are no consensus weights for this day yet.
+                                There is no {sizeMetricOption.label.toLowerCase()} for this day yet.
                             </Typography>
                         }
                         <TextField

@@ -2,6 +2,7 @@ import {RelayLocationDto} from "../dto/relay";
 import {RelayFlag, RelayFlags, RelayType} from "../types/relay";
 import {Settings} from "../types/settings";
 import {Statistics} from "../types/statistics";
+import {relayMetricValue, SizeMetric, sumMetric} from "./relay-metrics";
 
 /**
  * Returns a Array of GeoRelayViews that are filtered according to app settings.
@@ -24,22 +25,31 @@ export const filterRelaysByFlags = (relays: RelayLocationDto[], settings: Settin
             filtered.push(relay)
         }
     })
-    // The limit belongs to the consensus weight setting and only applies while it is active
-    return keepRelaysWithHighestWeight(filtered, settings.sizeByWeight ? settings.topRelayCount : undefined)
+    // The limit belongs to the relay size setting and only applies while it is active
+    return keepRelaysWithHighestWeight(
+        filtered,
+        settings.sizeByWeight ? settings.topRelayCount : undefined,
+        settings.sizeMetric ?? SizeMetric.ConsensusWeight,
+    )
 }
 
 /**
- * Returns the `count` relays with the highest consensus weight. Relays are returned unchanged if no count is
- * given or if none of them has a weight (e.g. before the backend processed the weights of a day).
+ * Returns the `count` relays with the highest value of a metric (by default the consensus weight). Relays are returned
+ * unchanged if no count is given or if none of them has a value (e.g. a day without traffic).
  * @param relays - The relays to select from
  * @param count - How many relays to keep, undefined to keep all
+ * @param metric - What the relays are ranked by
  */
-export const keepRelaysWithHighestWeight = (relays: RelayLocationDto[], count: number | undefined): RelayLocationDto[] => {
+export const keepRelaysWithHighestWeight = (
+    relays: RelayLocationDto[],
+    count: number | undefined,
+    metric: SizeMetric = SizeMetric.ConsensusWeight,
+): RelayLocationDto[] => {
     if (count === undefined || relays.length <= count) return relays
-    if (!relays.some(relay => relay.consensusWeight != null)) return relays
-    // Array.prototype.sort is stable, so relays with the same weight keep their order
+    if (!relays.some(relay => relayMetricValue(relay, metric) !== undefined)) return relays
+    // Array.prototype.sort is stable, so relays with the same value keep their order
     return [...relays]
-        .sort((a, b) => (b.consensusWeight ?? -1) - (a.consensusWeight ?? -1))
+        .sort((a, b) => (relayMetricValue(b, metric) ?? -1) - (relayMetricValue(a, metric) ?? -1))
         .slice(0, count)
 }
 
@@ -243,6 +253,8 @@ export const buildStatistics = (
         countryCount,
         familyCount,
         autonomousSystemCount: buildRelayAutonomousSystemMap(filteredRelays).size,
+        bandwidthObserved: sumMetric(filteredRelays, SizeMetric.BandwidthObserved),
+        writtenBytes: sumMetric(filteredRelays, SizeMetric.Traffic),
     }
 
     filteredRelays.forEach(relay => {

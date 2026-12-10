@@ -4,7 +4,12 @@ import {FunctionComponent, useMemo, useState} from "react";
 import {useSettings} from "../../../context/settings-context";
 import {AutonomousSystemRow} from "../../../util/autonomous-systems";
 import {formatWeightShare} from "../../../util/layer-construction";
-import {consensusWeightColumnTooltip} from "../../../util/relay-group-summary";
+import {
+    bandwidthObservedColumnTooltip,
+    consensusWeightColumnTooltip,
+    trafficColumnTooltip
+} from "../../../util/relay-group-summary";
+import {formatBandwidth, formatBytes} from "../../../util/relay-metrics";
 
 interface Props {
     rows: AutonomousSystemRow[]
@@ -15,7 +20,7 @@ interface Props {
     closeDialog: () => void
 }
 
-type SortColumn = "name" | "number" | "relayCount" | "exitCount" | "consensusWeight" | "countryCount"
+type SortColumn = "name" | "number" | "relayCount" | "exitCount" | "consensusWeight" | "bandwidthObserved" | "writtenBytes" | "countryCount"
 type SortDirection = "asc" | "desc"
 
 const columns: {
@@ -35,6 +40,20 @@ const columns: {
         firstDirection: "desc",
         numeric: true,
         tooltip: consensusWeightColumnTooltip("autonomous system"),
+    },
+    {
+        key: "bandwidthObserved",
+        label: "Observed bandwidth",
+        firstDirection: "desc",
+        numeric: true,
+        tooltip: bandwidthObservedColumnTooltip("autonomous system"),
+    },
+    {
+        key: "writtenBytes",
+        label: "Traffic",
+        firstDirection: "desc",
+        numeric: true,
+        tooltip: trafficColumnTooltip("autonomous system"),
     },
     {key: "countryCount", label: "Countries", firstDirection: "desc", numeric: true},
 ]
@@ -70,6 +89,10 @@ export const AutonomousSystemSelectionTable: FunctionComponent<Props> = ({rows, 
 
     // Component state
     const hasWeights = rows.some(row => row.consensusWeight !== undefined)
+    // Days without traffic or a backend without observed bandwidth leave out the columns
+    const shownColumns = columns.filter(column =>
+        (column.key !== "bandwidthObserved" && column.key !== "writtenBytes") || rows.some(row => row[column.key] !== undefined)
+    )
     const [sort, setSort] = useState<{ column: SortColumn, direction: SortDirection }>()
     // Without a choice of the user, the heaviest autonomous systems come first, or the largest on days without weights
     const sortColumn = sort?.column ?? (hasWeights ? "consensusWeight" : "relayCount")
@@ -96,7 +119,7 @@ export const AutonomousSystemSelectionTable: FunctionComponent<Props> = ({rows, 
         <Table size={"small"}>
             <TableHead>
                 <TableRow>
-                    {columns.map(({key, label, firstDirection, numeric, tooltip}) =>
+                    {shownColumns.map(({key, label, firstDirection, numeric, tooltip}) =>
                         <TableCell
                             key={key}
                             align={numeric ? "right" : "left"}
@@ -142,6 +165,16 @@ export const AutonomousSystemSelectionTable: FunctionComponent<Props> = ({rows, 
                                 {row.consensusWeightShare !== undefined ? formatWeightShare(row.consensusWeightShare) : "-"}
                             </Typography>
                         </TableCell>
+                        {shownColumns.some(column => column.key === "bandwidthObserved") &&
+                            <TableCell align="right">
+                                <Typography>
+                                    {row.bandwidthObserved !== undefined ? formatBandwidth(row.bandwidthObserved) : "-"}
+                                </Typography>
+                            </TableCell>}
+                        {shownColumns.some(column => column.key === "writtenBytes") &&
+                            <TableCell align="right">
+                                <Typography>{row.writtenBytes !== undefined ? formatBytes(row.writtenBytes) : "-"}</Typography>
+                            </TableCell>}
                         <TableCell align="right">
                             <Typography>{row.countryCount}</Typography>
                         </TableCell>

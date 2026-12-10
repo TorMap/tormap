@@ -18,6 +18,7 @@ import {
     keepRelaysWithHighestWeight,
     sortGroupCoordinatesMap,
 } from "./aggregate-relays";
+import {SizeMetric} from "./relay-metrics";
 
 describe("getRelayType", () => {
     it("prefers Exit over Guard", () => {
@@ -377,6 +378,16 @@ describe("keepRelaysWithHighestWeight", () => {
         const copy = [...relays]
         keepRelaysWithHighestWeight(relays, 2)
         expect(relays).toEqual(copy)
+    })
+
+    it("ranks by another metric, e.g. the traffic of the day", () => {
+        const withTraffic = [
+            makeRelay({nickname: "quiet", consensusWeight: 900, writtenBytes: 1}),
+            makeRelay({nickname: "busy", consensusWeight: 10, writtenBytes: 500}),
+            makeRelay({nickname: "unknown", consensusWeight: 300}),
+        ]
+        expect(keepRelaysWithHighestWeight(withTraffic, 2, SizeMetric.Traffic).map(relay => relay.nickname))
+            .toEqual(["busy", "quiet"])
     })
 })
 

@@ -9,6 +9,7 @@ import {MapStats} from "../accordion/MapStats";
 import {PlaybackControls} from "../date/PlaybackControls";
 import {ResponsiveDatePicker} from "../date/ResponsiveDatePicker";
 import {relaySearchOnMapAtom} from "../dialogs/relay/relay-details-atoms";
+import {TrafficAnimationHint} from "../leaflet/TrafficAnimationHint";
 
 /**
  * A component wrapping all UI elements for devices with small screen sizes
@@ -39,6 +40,9 @@ export const OverlaySmall: FunctionComponent = () => {
             }}>
                 <PlaybackControls showDay={true}/>
             </Paper>
+            <Box sx={{position: "fixed", bottom: 84, left: "50%", transform: "translateX(-50%)"}}>
+                <TrafficAnimationHint/>
+            </Box>
             <Fab
                 size={"large"}
                 color={"primary"}

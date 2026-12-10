@@ -157,8 +157,8 @@ export const LeafletLayers: FunctionComponent<Props> = ({relays, reloadSelectedD
     }, [relayCoordinatesMap, relays, setRelaysForDetailsDialog, setShowRelayDetailsDialog, setRelayDetailsDialogSearch])
 
     const relayLayer = useMemo(
-        () => buildRelayLayer(relayCoordinatesMap, settings.sortFamily || settings.sortAutonomousSystem, settings.relayTypeColors, openRelayDetailsDialog, settings.sizeByWeight, settings.sizeByWeight ? settings.topRelayCount : undefined),
-        [openRelayDetailsDialog, relayCoordinatesMap, settings.sortFamily, settings.sortAutonomousSystem, settings.relayTypeColors, settings.sizeByWeight, settings.topRelayCount]
+        () => buildRelayLayer(relayCoordinatesMap, settings.sortFamily || settings.sortAutonomousSystem, settings.relayTypeColors, openRelayDetailsDialog, settings.sizeByWeight, settings.sizeByWeight ? settings.topRelayCount : undefined, settings.sizeMetric),
+        [openRelayDetailsDialog, relayCoordinatesMap, settings.sortFamily, settings.sortAutonomousSystem, settings.relayTypeColors, settings.sizeByWeight, settings.topRelayCount, settings.sizeMetric]
     )
     const relayCountryLayer = useMemo(
         () => buildRelayCountryLayer(relayCountryMap, settings, openRelayDetailsDialog),
