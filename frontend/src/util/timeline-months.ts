@@ -1,3 +1,4 @@
+import {mercator} from "./timeline-gl";
 import {backend} from "./util";
 
 /*
@@ -17,14 +18,17 @@ interface TimelineMonthV1Dto {
 
 export const TimelineType = {Other: 0, Guard: 1, Exit: 2} as const
 
+/**
+ * A month of the timeline. Relays at the same location with the same type are merged, because their dots cover each
+ * other: a merged entry is online on every day one of its relays was.
+ */
 export interface TimelineMonth {
     month: string
-    latitudes: Float64Array
-    longitudes: Float64Array
+    /** Web Mercator positions (0 to 1) */
+    x: Float64Array
+    y: Float64Array
     types: Uint8Array
     days: Uint32Array
-    /** Positions in world pixels per zoom level, filled by the map when it draws the month */
-    projected: Map<number, Float32Array>
 }
 
 interface Entry {
@@ -49,6 +53,35 @@ const freshEntry = (month: string): Entry | undefined => {
     return entry
 }
 
+const mergeLocations = (month: string, data: TimelineMonthV1Dto): TimelineMonth => {
+    const indexByKey = new Map<string, number>()
+    const x: number[] = []
+    const y: number[] = []
+    const types: number[] = []
+    const days: number[] = []
+    for (let i = 0; i < data.types.length; i++) {
+        const key = `${data.latitudes[i]},${data.longitudes[i]},${data.types[i]}`
+        const index = indexByKey.get(key)
+        if (index !== undefined) {
+            days[index] |= data.days[i]
+            continue
+        }
+        indexByKey.set(key, types.length)
+        const [mx, my] = mercator(data.latitudes[i], data.longitudes[i])
+        x.push(mx)
+        y.push(my)
+        types.push(data.types[i])
+        days.push(data.days[i])
+    }
+    return {
+        month,
+        x: Float64Array.from(x),
+        y: Float64Array.from(y),
+        types: Uint8Array.from(types),
+        days: Uint32Array.from(days.map(value => value >>> 0)),
+    }
+}
+
 /**
  * The relays of a month (YYYY-MM), from memory if requested recently. Failed requests are not kept.
  */
@@ -62,14 +95,7 @@ export function loadTimelineMonth(month: string): Promise<TimelineMonth> {
     const entry: Entry = {createdAt: Date.now(), promise: undefined as unknown as Promise<TimelineMonth>}
     entry.promise = backend.get<TimelineMonthV1Dto>(`/v1/timeline/${month}`).then(({data}) => {
         if (!data || !Array.isArray(data.types)) throw new Error(`Unexpected timeline of ${month}`)
-        const loaded: TimelineMonth = {
-            month,
-            latitudes: Float64Array.from(data.latitudes),
-            longitudes: Float64Array.from(data.longitudes),
-            types: Uint8Array.from(data.types),
-            days: Uint32Array.from(data.days),
-            projected: new Map(),
-        }
+        const loaded = mergeLocations(month, data)
         entry.loaded = loaded
         return loaded
     }).catch((error: unknown) => {
@@ -101,9 +127,3 @@ export const loadedTimelineMonth = (month: string): TimelineMonth | undefined =>
 export function clearTimelineMonths(): void {
     entries.clear()
 }
-
-/**
- * Whether the entry at the index was online on the day (YYYY-MM-DD) of the month
- */
-export const isOnline = (month: TimelineMonth, index: number, day: string): boolean =>
-    (month.days[index] & (1 << (Number(day.slice(8, 10)) - 1))) !== 0
