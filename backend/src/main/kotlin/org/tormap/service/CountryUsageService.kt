@@ -6,6 +6,7 @@ import org.tormap.adapter.dto.CountryUsageRow
 import org.tormap.config.CacheConfig
 import org.tormap.config.value.UsageStatisticsConfig
 import org.tormap.database.repository.CountryUsageRepository
+import org.tormap.util.DeadlineInputStream
 import org.tormap.util.LimitedInputStream
 import org.tormap.util.UserStatsCsvParser
 import org.tormap.util.logger
@@ -71,7 +72,9 @@ class CountryUsageService(
             var malformedLines = 0
             val latestAcceptableDay = LocalDate.now(ZoneOffset.UTC).plusDays(1)
             var storedRows = 0
-            LimitedInputStream(body, config.maxDownloadBytes).bufferedReader().useLines { lines ->
+            // The request timeout only covers the response headers, so reading the body gets its own deadline
+            val limited = LimitedInputStream(DeadlineInputStream(body, config.downloadTimeout), config.maxDownloadBytes)
+            limited.bufferedReader().useLines { lines ->
                 UserStatsCsvParser.parse(lines) { malformedLines++ }
                     // An estimate can not be from the future
                     .filter { !it.day.isAfter(latestAcceptableDay) }

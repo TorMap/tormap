@@ -27,10 +27,15 @@ data class UsageStatisticsConfig(
     val connectTimeout: Duration,
 
     /**
-     * The time until the response headers arrive. Reading the body is not limited, because the rows are stored
-     * while the CSV is read.
+     * The time until the response headers arrive
      */
     val requestTimeout: Duration,
+
+    /**
+     * The time reading the body may take, including storing its rows. Generous, because the first import stores the
+     * complete history while the CSV is read, but it stops a server that stops sending from blocking the import.
+     */
+    val downloadTimeout: Duration,
 
     /**
      * How many days before the latest stored day are requested again, because Tor Metrics revises recent days
