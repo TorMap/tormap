@@ -39,7 +39,7 @@ const pauseButton = () => page.getByRole("button", {name: "Pause timeline"})
 // Playback shows each day for 700 ms
 const slow = {timeout: 3000}
 
-// Without monthly data the timeline plays day by day, which these tests cover (see TimelineVideoLayer.test.tsx)
+// Without timeline frames the timeline plays day by day, which these tests cover (see TimelineVideoLayer.test.tsx)
 const mockNoTimeline = () => mockBackend.onGet(/^\/v1\/timeline\//, reply(404))
 const mockDays = () => {
     mockNoTimeline()
@@ -72,15 +72,15 @@ describe("TimelinePlayback", () => {
         await expect.element(selectedDate()).toHaveTextContent("2024-01-02")
     })
 
-    it("moves a month per step after changing the speed", async () => {
+    it("moves a month per step at the fastest speed", async () => {
         mockDays()
         await renderWithProviders(<Harness startDay={"2024-01-01"}/>)
         const speed = page.getByRole("button", {name: /^Speed/})
-        await expect.element(speed).toHaveAccessibleName("Speed: 1 day per step")
+        await expect.element(speed).toHaveAccessibleName("Speed: 1 month per second")
         await speed.click()
-        await expect.element(speed).toHaveAccessibleName("Speed: 1 week per step")
+        await expect.element(speed).toHaveAccessibleName("Speed: 6 months per second")
         await speed.click()
-        await expect.element(speed).toHaveAccessibleName("Speed: 1 month per step")
+        await expect.element(speed).toHaveAccessibleName("Speed: 2 years per second")
 
         await playButton().click()
         await expect.element(selectedDate()).toHaveTextContent("2024-02-01")

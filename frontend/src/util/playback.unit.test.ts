@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest";
 
-import {nextPlaybackStep, upcomingPlaybackDays} from "./playback";
+import {nextPlaybackSpeed, playbackSpeeds, playbackStepOf, upcomingPlaybackDays} from "./playback";
 
 const days = ["2024-01-01", "2024-01-02", "2024-01-05", "2024-01-08", "2024-01-20", "2024-02-01", "2024-03-15"]
 
@@ -23,10 +23,14 @@ describe("upcomingPlaybackDays", () => {
     })
 })
 
-describe("nextPlaybackStep", () => {
-    it("cycles through day, week and month", () => {
-        expect(nextPlaybackStep("day")).toBe("week")
-        expect(nextPlaybackStep("week")).toBe("month")
-        expect(nextPlaybackStep("month")).toBe("day")
+describe("playback speeds", () => {
+    it("cycles through the speeds", () => {
+        expect(playbackSpeeds.map(speed => speed.label)).toEqual(["1w/s", "1m/s", "6m/s", "2y/s"])
+        expect(nextPlaybackSpeed(playbackSpeeds[0])).toBe(playbackSpeeds[1])
+        expect(nextPlaybackSpeed(playbackSpeeds[3])).toBe(playbackSpeeds[0])
+    })
+
+    it("plays days, weeks or months depending on the speed", () => {
+        expect(playbackSpeeds.map(playbackStepOf)).toEqual(["day", "day", "week", "month"])
     })
 })

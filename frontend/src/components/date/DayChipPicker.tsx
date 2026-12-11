@@ -37,7 +37,7 @@ const DayButtonField: FunctionComponent<DatePickerFieldProps> = () => {
             size={"small"}
             // The icon tells that the day can be changed here
             endIcon={<CalendarIcon sx={{fontSize: "16px !important", opacity: 0.7}}/>}
-            sx={{minWidth: 0, px: 0.75, color: "text.primary", fontVariantNumeric: "tabular-nums", textTransform: "none"}}
+            sx={{minWidth: 0, px: 0.75, color: "text.primary", fontVariantNumeric: "tabular-nums", textTransform: "none", whiteSpace: "nowrap"}}
         >
             {day}
         </Button>

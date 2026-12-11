@@ -1,8 +1,8 @@
 /*
  Draws the relays of the timeline video with WebGL 2, so a phone can show tens of thousands of dots at 60 frames per
- second. Each chunk of data (a month) is uploaded once. Per frame only a few numbers change, and the GPU works out
- which relays are online and how strongly they show: every relay's opacity is a weighted average of the days around
- the current point in time, so relays fade in and out instead of jumping.
+ second. Each chunk of data (a period of frames) is uploaded once. Per frame only a few numbers change: the weight
+ of each frame of a chunk. The GPU adds up the weights of the frames each relay was online in, so relays fade in and out
+ between two frames instead of jumping.
  */
 
 const vertexShader = `#version 300 es
@@ -15,10 +15,7 @@ uniform vec2 uOriginLow;
 uniform float uScale;
 uniform vec2 uViewport;
 uniform float uPointSize;
-uniform float uTime;
-uniform float uWindow;
-uniform float uWeightSum;
-uniform uint uAvailable;
+uniform float uWeights[32];
 uniform vec3 uColors[3];
 uniform vec3 uVisible;
 out vec4 vColor;
@@ -27,14 +24,10 @@ void main() {
     int type = int(aType + 0.5);
     float visible = type == 0 ? uVisible.x : type == 1 ? uVisible.y : uVisible.z;
     float weight = 0.0;
-    int first = max(0, int(ceil(uTime - uWindow)));
-    int last = min(31, int(floor(uTime + uWindow)));
-    for (int day = first; day <= last; day++) {
-        uint bit = 1u << uint(day);
-        if ((uAvailable & bit) == 0u || (aDays & bit) == 0u) continue;
-        weight += 1.0 - abs(float(day) - uTime) / uWindow;
+    for (int frame = 0; frame < 32; frame++) {
+        if ((aDays & (1u << uint(frame))) != 0u) weight += uWeights[frame];
     }
-    float alpha = visible * clamp(weight / uWeightSum, 0.0, 1.0);
+    float alpha = visible * clamp(weight, 0.0, 1.0);
     // Split into high and low parts, so positions stay exact when zoomed in far
     vec2 pixel = ((aHigh - uOriginHigh) + (aLow - uOriginLow)) * uScale;
     gl_Position = alpha <= 0.0
@@ -58,7 +51,7 @@ void main() {
 
 /**
  * Relays as Web Mercator positions (0 to 1, like Leaflet's world pixels divided by 256 * 2^zoom), types (0 other,
- * 1 guard, 2 exit) and a bitmask per relay of the days (bit n = day n + 1 of the month) it was online.
+ * 1 guard, 2 exit) and a bitmask per relay of the frames (bit n = frame n of the chunk) it was online in.
  */
 export interface GlChunkData {
     x: Float64Array
@@ -69,18 +62,12 @@ export interface GlChunkData {
 
 export interface GlChunkDraw {
     key: string
-    /** The current point in time in days, relative to the first day of the chunk (0 = noon of day 1) */
-    time: number
-    /** Bitmask of the days of the chunk that have data, days without data are left out of the average */
-    available: number
+    /** How strongly each frame of the chunk shows (index = bit), the weights of all chunks add up to 1 */
+    weights: Float32Array
 }
 
 export interface GlFrame {
     chunks: GlChunkDraw[]
-    /** Half width of the averaged time window in days, the larger the softer relays fade */
-    window: number
-    /** Sum of the weights of all days with data in the window, over all chunks */
-    weightSum: number
     /** World position of the top left corner of the canvas (0 to 1) */
     originX: number
     originY: number
@@ -140,8 +127,8 @@ export class TimelineGlRenderer {
         gl.linkProgram(program)
         if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "Link error")
         this.program = program
-        for (const name of ["uOriginHigh", "uOriginLow", "uScale", "uViewport", "uPointSize", "uTime", "uWindow",
-            "uWeightSum", "uAvailable", "uColors", "uVisible"]) {
+        for (const name of ["uOriginHigh", "uOriginLow", "uScale", "uViewport", "uPointSize", "uWeights", "uColors",
+            "uVisible"]) {
             this.uniforms[name] = gl.getUniformLocation(program, name)
         }
         gl.enable(gl.BLEND)
@@ -204,7 +191,7 @@ export class TimelineGlRenderer {
         gl.viewport(0, 0, this.canvas.width, this.canvas.height)
         gl.clearColor(0, 0, 0, 0)
         gl.clear(gl.COLOR_BUFFER_BIT)
-        if (frame.weightSum <= 0) return
+        if (frame.chunks.length === 0) return
         gl.useProgram(this.program)
         const u = this.uniforms
         const [originXHigh, originXLow] = split(frame.originX)
@@ -214,15 +201,12 @@ export class TimelineGlRenderer {
         gl.uniform1f(u.uScale, frame.scale)
         gl.uniform2f(u.uViewport, this.canvas.width / this.pixelRatio, this.canvas.height / this.pixelRatio)
         gl.uniform1f(u.uPointSize, this.dotRadius * 2 * this.pixelRatio + 1)
-        gl.uniform1f(u.uWindow, frame.window)
-        gl.uniform1f(u.uWeightSum, frame.weightSum)
         gl.uniform3fv(u.uColors, frame.colors.flatMap(toRgb))
         gl.uniform3f(u.uVisible, ...frame.visible.map(shown => shown ? 1 : 0) as [number, number, number])
         for (const chunkDraw of frame.chunks) {
             const chunk = this.chunks.get(chunkDraw.key)
             if (!chunk) continue
-            gl.uniform1f(u.uTime, chunkDraw.time)
-            gl.uniform1ui(u.uAvailable, chunkDraw.available >>> 0)
+            gl.uniform1fv(u.uWeights, chunkDraw.weights)
             gl.bindVertexArray(chunk.vao)
             gl.drawArrays(gl.POINTS, 0, chunk.count)
         }

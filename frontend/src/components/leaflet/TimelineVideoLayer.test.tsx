@@ -4,7 +4,7 @@ import {describe, expect, it} from "vitest";
 import {page} from "vitest/browser";
 
 import {useDate} from "../../context/date-context";
-import {mockBackend, reply} from "../../test/mock-backend";
+import {deferred, mockBackend, reply} from "../../test/mock-backend";
 import {renderWithProviders} from "../../test/render";
 import {PlaybackControls} from "../date/PlaybackControls";
 import {playbackDayAtom} from "../date/playback-atoms";
@@ -12,20 +12,40 @@ import {TimelinePlayback} from "../date/TimelinePlayback";
 import {MapContainer} from "./map";
 import {TimelineVideoLayer} from "./TimelineVideoLayer";
 
-// 40 days in two months, so the video runs for less than 2 seconds
+// 40 days in two months, so the video runs for less than 2 seconds at the default speed of a month per second
 const days = [
     ...Array.from({length: 20}, (_, i) => `2024-01-${String(i + 1).padStart(2, "0")}`),
     ...Array.from({length: 20}, (_, i) => `2024-02-${String(i + 1).padStart(2, "0")}`),
 ]
 
-const timelineMonth = (month: string) => ({
-    month,
-    latitudes: [50, 40],
-    longitudes: [8, -3],
-    types: [2, 0],
-    // The first relay is online every day, the second on odd days
-    days: [0x7fffffff, 0x55555555],
-})
+// The frames of a period like the backend: every day, or the first day of each week (from Monday) or month
+const framesOf = (step: string, period: string) => {
+    const inPeriod = days.filter(day => {
+        if (step === "day") return day.startsWith(period)
+        if (step === "month") return day.startsWith(period)
+        const quarter = Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1
+        return `${day.slice(0, 4)}-Q${quarter}` === period
+    })
+    const groupOf = (day: string) => {
+        if (step === "day") return day
+        if (step === "month") return day.slice(0, 7)
+        const date = new Date(`${day}T00:00:00Z`)
+        date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7)
+        return date.toISOString()
+    }
+    const frames = inPeriod.filter((day, i) => i === 0 || groupOf(inPeriod[i - 1]) !== groupOf(day))
+    const all = frames.length === 32 ? -1 : (1 << frames.length) - 1
+    return {
+        step,
+        period,
+        frames,
+        latitudes: [50, 40],
+        longitudes: [8, -3],
+        types: [2, 0],
+        // The first relay is online in every frame, the second in every other frame
+        online: [all, all & 0x55555555],
+    }
+}
 
 const Harness: FunctionComponent<{ startDay: string }> = ({startDay}) => {
     const {setAvailableDays, selectedDate, setSelectedDate} = useDate()
@@ -57,8 +77,9 @@ const playButton = () => page.getByRole("button", {name: "Play timeline"})
 const pauseButton = () => page.getByRole("button", {name: "Pause timeline"})
 const videoCanvas = () => document.querySelector("canvas.timeline-video")
 
+const timelinePath = /^\/v1\/timeline\/(day|week|month)\/([0-9Q-]+)$/
 const mockTimeline = () => {
-    mockBackend.onGet(/^\/v1\/timeline\/(\d{4}-\d{2})$/, ({match}) => timelineMonth(match![1]))
+    mockBackend.onGet(timelinePath, ({match}) => framesOf(match![1], match![2]))
     // Hovering the play button loads the next day, in case playback falls back to day by day
     mockBackend.onGet(/^\/v1\/days\/[0-9-]+\/relays$/, [])
 }
@@ -67,7 +88,7 @@ const dayRequests = (startDay: string) => [...new Set(mockBackend.requested)]
     .filter(url => url.startsWith("GET /v1/days/") && url !== `GET /v1/days/${days[days.indexOf(startDay) + 1]}/relays`)
 
 describe("TimelineVideoLayer", () => {
-    it("plays many days per second from the monthly data and selects the day it was paused at", async () => {
+    it("plays a month per second from the daily frames and selects the day it was paused at", async () => {
         mockTimeline()
         await renderWithProviders(<Harness startDay={"2024-01-01"}/>)
         await expect.element(selectedDate()).toHaveTextContent("2024-01-01")
@@ -110,7 +131,43 @@ describe("TimelineVideoLayer", () => {
         await expect.element(selectedDate()).toHaveTextContent("2024-01-04")
     })
 
-    it("plays day by day if the backend has no monthly data", async () => {
+    it("downloads only the first day of each month at 2 years per second", async () => {
+        mockTimeline()
+        await renderWithProviders(<Harness startDay={"2024-01-01"}/>)
+        const speed = page.getByRole("button", {name: /^Speed/})
+        await speed.click()
+        await speed.click()
+        await expect.element(speed).toHaveAccessibleName("Speed: 2 years per second")
+
+        await playButton().click()
+        await expect.element(playButton(), {timeout: 3000}).toBeVisible()
+        await expect.element(selectedDate()).toHaveTextContent("2024-02-20")
+        expect(mockBackend.requested.filter(url => url.startsWith("GET /v1/timeline/"))).toEqual(["GET /v1/timeline/month/2024"])
+    })
+
+    it("waits for frames that are still loading instead of skipping them", async () => {
+        mockTimeline()
+        const february = deferred<void>()
+        mockBackend.onGet("/v1/timeline/day/2024-02", async () => {
+            await february.promise
+            return framesOf("day", "2024-02")
+        })
+        await renderWithProviders(<Harness startDay={"2024-01-15"}/>)
+        await playButton().click()
+
+        // The video stops at the last day of January with data and shows that it is loading
+        await expect.element(pauseButton()).toHaveAttribute("aria-busy", "true")
+        await expect.element(playbackDay()).toHaveTextContent("2024-01-20")
+        await new Promise(resolve => setTimeout(resolve, 300))
+        expect(playbackDay().element().textContent).toBe("2024-01-20")
+
+        february.resolve()
+        await expect.element(pauseButton()).toHaveAttribute("aria-busy", "false")
+        await expect.poll(() => playbackDay().element().textContent).toMatch(/^2024-02-/)
+        await pauseButton().click()
+    })
+
+    it("plays day by day if the backend has no timeline frames", async () => {
         mockTimeline()
         mockBackend.onGet(/^\/v1\/timeline\//, reply(404))
         await renderWithProviders(<Harness startDay={"2024-01-01"}/>)
