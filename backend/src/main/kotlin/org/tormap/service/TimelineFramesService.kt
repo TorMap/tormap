@@ -15,7 +15,10 @@ import java.time.temporal.TemporalAdjusters
  * months per second downloads a small part of the data of whole months.
  */
 @Service
-class TimelineFramesService(private val relayLocationRepositoryImpl: RelayLocationRepositoryImpl) {
+class TimelineFramesService(
+    private val relayLocationRepositoryImpl: RelayLocationRepositoryImpl,
+    private val timelineLoadLimiter: TimelineLoadLimiter,
+) {
     enum class Step(val label: String) { DAY("day"), WEEK("week"), MONTH("month") }
 
     /**
@@ -77,7 +80,11 @@ class TimelineFramesService(private val relayLocationRepositoryImpl: RelayLocati
     fun getFrames(period: Period, availableDays: Collection<LocalDate>): TimelineFramesV1Dto {
         val frames = period.frameDays(availableDays)
         val frameIndex = frames.withIndex().associate { (index, day) -> day to index }
-        val rows = if (frames.isEmpty()) emptyList() else relayLocationRepositoryImpl.findTimelineLocations(frames)
+        val rows = if (frames.isEmpty()) {
+            emptyList()
+        } else {
+            timelineLoadLimiter.load { relayLocationRepositoryImpl.findTimelineLocations(frames) }
+        }
         val latitudes = ArrayList<Double>()
         val longitudes = ArrayList<Double>()
         val types = ArrayList<Int>()
