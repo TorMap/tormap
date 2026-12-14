@@ -112,8 +112,14 @@ class DescriptorProcessingService(
     private fun processServerDescriptor(descriptor: ServerDescriptor): ProcessedDescriptorInfo {
         val descriptorDay = millisSinceEpochToLocalDate(descriptor.publishedMillis)
         val descriptorMonth = YearMonth.from(descriptorDay).toString()
+        // The fingerprint line is optional in a server descriptor, without it the relay cannot be stored
+        val fingerprint = descriptor.fingerprint
+        if (fingerprint == null) {
+            logger.debug("Skipping a server descriptor without fingerprint in file {}", descriptor.descriptorFile?.name)
+            return ProcessedDescriptorInfo(descriptorMonth)
+        }
         val existingRelay =
-            relayDetailsRepository.findByMonthAndFingerprint(descriptorMonth, descriptor.fingerprint)
+            relayDetailsRepository.findByMonthAndFingerprint(descriptorMonth, fingerprint)
         if (existingRelay == null || existingRelay.day < descriptorDay) {
             val autonomousSystem = ipLookupService.lookupAutonomousSystem(descriptor.address)
             relayDetailsRepository.save(

@@ -184,6 +184,34 @@ class DescriptorProcessingServiceTest(
         relayDetailsRepository.findAll().map { it.month }.toSet() shouldBe setOf("2024-03", "2024-04")
     }
 
+    "server descriptors without the optional fingerprint line are skipped without an error" {
+        // Found by fuzzing (DescriptorParserFuzzer, issue #872)
+        val crashInputs = listOf(
+            "QHR5cHRvciAxLjAKcm91dGVyIDNHVCAxOTMuMjAwLjIyMS44NSA5MDAxIDAgMAppZGUyNTUxOQotNgpwdWJsaXNoZWQgMjAyNi0x" +
+                "MS0xNyAxNTo1OToxCmZpbmdlcnByMgpiYW5kd2lkdGggMTA3Mzc0MTgyNCAxMDQ0NzU1Mgo3RTQ3MzMgZXVMa2lEKwpyZWpl" +
+                "Y3QgMC4wLjAuMC84OioKcmVqZwpyb3V0ZXItc2lnbmF0dXJlCi0tLS0tQkVHSU4gU0lHTkFUVVJFLS0KLS0tLS1FTkQgU0lH" +
+                "TkFUVVJFLS0tLS0KLWlwcwo=",
+            "QHR5ZXJ2ZXItZGVzY3IgMS4wCnJvdXRlciAzR1RvciAxOTMuMjAwLjIyMS44NSA5MDAxIDAgMAppZGVudGl0eS1lZDI1NS0z" +
+                "IFBhZGRpbmc9MiBSZWxheT0yLTYKcHVibGlzaGVkIDIwMjYtMTEtMTcgMTU6NTk6MQpmaTRtZSAyCmJhbmR3aWR0aCAxMDcz" +
+                "NzQxODI0IDEwNzM3NDE4MjMgNzE0NDcKLS0tLS1CRUdJTiBpbmdlcnByaW50IDFBODggQTM0Q3VrUGVLUVNZQTA9Ci0tLS0t" +
+                "RU5EIEdSOWwwCnJlamVjdCAwLjAuMC4wLzg6KgpyZWpnCnJvdXRlci1zaWduYXR1cmUKLS0tLS1CRUdJTiBTSUdOQVRVUkUt" +
+                "LQotLS0tLUVORCBTSUdOQVRVUkUtLS0tLQotLS0KZW50cnktaXBzCg==",
+        ).map { java.util.Base64.getDecoder().decode(it) }
+        val withoutFingerprint = descriptorWithFamilyCerts.replace(Regex("fingerprint [0-9A-F ]+\n"), "")
+        val descriptors = crashInputs.flatMap {
+            DescriptorSourceFactory.createDescriptorParser().parseDescriptors(it, File("descriptor"), "descriptor")
+        } + parseServerDescriptor(withoutFingerprint)
+        val serverDescriptors = descriptors.filterIsInstance<ServerDescriptor>()
+        serverDescriptors.size shouldBe descriptors.size
+
+        serverDescriptors.forEach {
+            it.fingerprint.shouldBeNull()
+            val result = descriptorProcessingService.processDescriptor(it)
+            result.error shouldBe null
+        }
+        relayDetailsRepository.findAll() shouldBe emptyList()
+    }
+
     "unparsable descriptors are skipped without an error" {
         val descriptor = mockk<UnparseableDescriptor>()
         every { descriptor.descriptorFile } returns File("broken")

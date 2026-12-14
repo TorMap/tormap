@@ -35,7 +35,8 @@ object DescriptorParserFuzzer {
         val trafficAggregator = DailyTrafficAggregator()
         for (descriptor in descriptors) {
             when (descriptor) {
-                is ServerDescriptor -> {
+                // DescriptorProcessingService skips server descriptors without the optional fingerprint line
+                is ServerDescriptor -> if (descriptor.fingerprint != null) {
                     val day = millisSinceEpochToLocalDate(descriptor.publishedMillis)
                     RelayDetails(descriptor, YearMonth.from(day).toString(), day, null, null, null)
                 }
