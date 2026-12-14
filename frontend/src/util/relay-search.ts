@@ -126,14 +126,21 @@ export const guessAllDatesSearchCriterion = (term: string): AllDatesSearchCriter
 }
 
 /**
+ * The backend pages through at most this many results of a search across all dates (offset plus limit)
+ */
+export const MAX_ALL_DATES_SEARCH_RESULTS = 1000
+
+/**
  * The path of a search across all dates. A nickname without wildcards matches any part of the nickname once it has
- * 3 characters, like the search of a day does; shorter ones have to match the whole nickname.
+ * 3 characters, like the search of a day does; shorter ones have to match the whole nickname. The page ends at
+ * MAX_ALL_DATES_SEARCH_RESULTS, the backend rejects pages beyond it.
  */
 export const allDatesSearchPath = (criterion: AllDatesSearchCriterion, term: string, offset = 0, limit = 50) => {
     const trimmed = term.trim()
     const value = criterion === "nickname" && !/[*?]/.test(trimmed) && trimmed.length >= MINIMUM_NAME_SEARCH_LENGTH ?
         `*${trimmed}*` : trimmed
-    const parameters = new URLSearchParams({[criterion]: value, limit: String(limit), offset: String(offset)})
+    const pageLimit = Math.max(1, Math.min(limit, MAX_ALL_DATES_SEARCH_RESULTS - offset))
+    const parameters = new URLSearchParams({[criterion]: value, limit: String(pageLimit), offset: String(offset)})
     return `/v1/search/relays?${parameters.toString()}`
 }
 
@@ -152,3 +159,10 @@ export const dayOfSearchResult = (
     }
     return undefined
 }
+
+/**
+ * Whether another page of a search across all dates can be loaded: the backend has more matches (hasMore stays true
+ * at the cap) and the loaded relays are below MAX_ALL_DATES_SEARCH_RESULTS
+ */
+export const canLoadMoreAllDates = (hasMore: boolean, loadedRelays: number) =>
+    hasMore && loadedRelays < MAX_ALL_DATES_SEARCH_RESULTS
