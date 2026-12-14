@@ -38,10 +38,28 @@ interface FeedEntry extends Span {
 
 async function download(url: string, accept: string): Promise<string> {
     const response = await fetch(url, {headers: {Accept: accept}, redirect: "error", signal: AbortSignal.timeout(60_000)})
-    if (!response.ok) throw new Error(`${url} answered ${response.status}`)
-    const text = await response.text()
-    if (text.length > maxBytes) throw new Error(`${url} is larger than ${maxBytes} bytes`)
-    return text
+    if (!response.ok || !response.body) throw new Error(`${url} answered ${response.status}`)
+    // Read in chunks, so an endless or huge response is cut off at the limit instead of being held in memory
+    const chunks: Uint8Array[] = []
+    let size = 0
+    for await (const chunk of response.body) {
+        size += chunk.byteLength
+        if (size > maxBytes) {
+            await response.body.cancel().catch(() => undefined)
+            throw new Error(`${url} is larger than ${maxBytes} bytes`)
+        }
+        chunks.push(chunk)
+    }
+    return Buffer.concat(chunks).toString("utf8")
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** Only well-formed days and spans of the API, which is a trusted source but must not break or inject into the issue */
+const isDay = (value: unknown): value is string => typeof value === "string" && DAY.test(value)
+const isSpan = (value: unknown): value is Span => {
+    const span = value as Partial<Span> | null
+    return typeof span === "object" && span !== null && isDay(span.from) && (span.to === null || isDay(span.to))
 }
 
 async function json<T>(url: string): Promise<T> {
@@ -55,7 +73,8 @@ function addDays(day: string, days: number): string {
 }
 
 function covers(span: Span, day: string, margin: number): boolean {
-    return addDays(span.from, -margin) <= day && day <= addDays(span.to ?? "9999-12-31", margin)
+    // An ongoing event (to is null) has no end; a made-up end like 9999-12-31 plus the margin would leave year 9999
+    return addDays(span.from, -margin) <= day && (span.to === null || day <= addDays(span.to, margin))
 }
 
 /** Whether the span starts or ends near the day; long events that started long before are unlikely the cause */
@@ -91,13 +110,17 @@ function parseFeed(xml: string): FeedEntry[] {
     return entries
 }
 
-/** Untrusted text as plain text in Markdown: no mentions, links, HTML or formatting */
+/** Untrusted text as plain text in Markdown: no mentions, links, HTML, entities or formatting */
 function plain(text: string): string {
     return text
         .slice(0, 300)
+        // First, so the entities of the next steps stay; an entity like &#64; would become a mention
+        .replace(/&/g, "&amp;")
         .replace(/[\\`*_{}[\]()#+\-!|<>~]/g, "\\$&")
         .replace(/@/g, "@​")
         .replace(/:\/\//g, ":​//")
+        // GitHub links www.example.org without a scheme
+        .replace(/www\./gi, match => `${match.slice(0, 3)}​.`)
 }
 
 async function main() {
@@ -105,15 +128,18 @@ async function main() {
         json<string[]>(`${apiUrl}/v1/days`),
         json<DailyCount[]>(`${apiUrl}/v1/statistics/daily-counts`),
         // An older backend has no events yet: the curated list of this checkout still counts
-        json<Span[]>(`${apiUrl}/v1/events`).catch(() => []),
+        json<unknown>(`${apiUrl}/v1/events`).catch(() => []),
         download(feedUrl, "application/atom+xml").then(parseFeed),
     ])
     // The list of this commit, so an event counts as soon as it is merged, before the backend loads it
     const curated = (JSON.parse(readFileSync(new URL("../../data/events.json", import.meta.url), "utf8")) as {events: Span[]}).events
-    const known: Span[] = [...curated, ...(Array.isArray(deployedEvents) ? deployedEvents : [])]
+    const known: Span[] = [...curated, ...(Array.isArray(deployedEvents) ? deployedEvents : [])].filter(isSpan)
 
-    const sortedDays = [...days].sort()
-    const totals = new Map(counts.map(count => [count.day, count.total]))
+    if (!Array.isArray(days) || !Array.isArray(counts)) throw new Error("Unexpected days or daily counts from the API")
+    const sortedDays = days.filter(isDay).sort()
+    const totals = new Map(counts
+        .filter(count => isDay(count?.day) && Number.isFinite(count.total))
+        .map(count => [count.day, count.total]))
     const values = sortedDays.map(day => totals.get(day))
     const outliers = findOutliers(values).map(({index, expected}) => {
         const day = sortedDays[index]
