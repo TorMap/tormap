@@ -2,6 +2,7 @@ import {describe, expect, it} from "vitest";
 
 import {
     allDatesSearchPath,
+    canLoadMoreAllDates,
     dayOfSearchResult,
     guessAllDatesSearchCriterion,
     matchRelay,
@@ -113,6 +114,20 @@ describe("allDatesSearchPath", () => {
     it("passes other criteria on as they are, with the page", () => {
         expect(allDatesSearchPath("address", "192.0.2.", 50)).toBe("/v1/search/relays?address=192.0.2.&limit=50&offset=50")
         expect(allDatesSearchPath("as", "AS24940")).toBe("/v1/search/relays?as=AS24940&limit=50&offset=0")
+    })
+
+    it("ends the last page at the backend's limit of 1000 results", () => {
+        expect(allDatesSearchPath("as", "24940", 950)).toBe("/v1/search/relays?as=24940&limit=50&offset=950")
+        expect(allDatesSearchPath("as", "24940", 980)).toBe("/v1/search/relays?as=24940&limit=20&offset=980")
+    })
+})
+
+describe("canLoadMoreAllDates", () => {
+    it("loads more while the backend has more and the cap of 1000 is not reached", () => {
+        expect(canLoadMoreAllDates(true, 950)).toBe(true)
+        expect(canLoadMoreAllDates(false, 950)).toBe(false)
+        // The backend still reports more matches, but rejects an offset of 1000
+        expect(canLoadMoreAllDates(true, 1000)).toBe(false)
     })
 })
 

@@ -150,7 +150,9 @@ Relay data is public by design, so confidentiality of relay data is not an asset
   Published releases are immutable. The binaries carry the JDK's CA certificates from build time. The `tormap/cli`
   image copies the Linux binaries onto a distroless base pinned by digest and runs as a non-root user.
 - Caches with bounded entry counts (Caffeine `maximumSize`, unknown cache names rejected). Cache keys built from path variables (day, month) must be canonical: the controllers reject padded forms such as `+0002024-05-01`, and empty results are not cached, so made-up values can not fill or evict a cache. Shallow ETags only on small endpoints; the API v1 day of relays hashes its JSON once per cache fill and answers `If-None-Match` with 304. `CoalesceService`
-  bounds concurrent background recomputation per key.
+  bounds concurrent background recomputation per key. The timeline caches can not hold every month and period, so
+  uncached timeline loads (`/v1/timeline/**`) run at most 3 at once (`TimelineLoadLimiter`); a load that waits longer
+  than 10 s gets a 503 instead of a database connection.
 - Ingestion: remote file names must not contain `/`, `\`, `.` or `..`, and target directories must resolve inside the
   download directory (real-path check). Downloads are written to a temp file and kept only if the size matches the
   index. Free-text descriptor fields (contact, platform, protocols) are truncated to 255 characters; family

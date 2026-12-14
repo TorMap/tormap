@@ -32,8 +32,10 @@ import {SlideUpTransition} from "../../../types/ui";
 import {
     AllDatesSearchCriterion,
     allDatesSearchPath,
+    canLoadMoreAllDates,
     dayOfSearchResult,
     guessAllDatesSearchCriterion,
+    MAX_ALL_DATES_SEARCH_RESULTS,
 } from "../../../util/relay-search";
 import {backend, BackendError} from "../../../util/util";
 import {allDatesSearchAtom, followRelayAtom} from "./relay-details-atoms";
@@ -253,8 +255,11 @@ export const AllDatesSearchDialog: FunctionComponent = () => {
                 {current && current.relays.length > 0 &&
                     <SearchResults relays={current.relays} availableDays={availableDays} jump={jump}/>}
                 {current?.isLoading && <Box sx={{textAlign: "center", p: 2}}><CircularProgress color="inherit" size={22.5}/></Box>}
-                {current?.hasMore && !current.isLoading &&
-                    <Button variant="outlined" fullWidth onClick={loadMore}>Show more relays</Button>}
+                {current?.hasMore && !current.isLoading && (canLoadMoreAllDates(current.hasMore, current.relays.length) ?
+                    <Button variant="outlined" fullWidth onClick={loadMore}>Show more relays</Button> :
+                    <Box sx={{textAlign: "center", p: 2}}>
+                        Only the first {MAX_ALL_DATES_SEARCH_RESULTS} relays are shown. Narrow the search down.
+                    </Box>)}
             </DialogContent>
         </Dialog>
     )
