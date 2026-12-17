@@ -13,7 +13,7 @@ buildscript {
     // Patched versions of libraries the Jib and Spring Boot plugins pull in, to keep known advisories out of the build.
     // Drop each one once the plugins depend on a fixed version themselves.
     dependencies {
-        classpath(platform("com.fasterxml.jackson:jackson-bom:2.23.0"))
+        classpath(platform("com.fasterxml.jackson:jackson-bom:2.23.1"))
         constraints {
             classpath("com.google.guava:guava:33.8.0-jre")
             classpath("org.apache.commons:commons-lang3:3.22.0")
@@ -125,8 +125,8 @@ dependencies {
     implementation("commons-codec:commons-codec:1.23.0")
     implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("com.fasterxml.jackson.core:jackson-annotations:2.23")
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
-    implementation("com.fasterxml.jackson.core:jackson-core:2.23.0")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
+    implementation("com.fasterxml.jackson.core:jackson-core:2.23.1")
     // SLF4J 2 (Boot-managed): required by Logback 1.5; compatible with metrics-lib
     implementation("org.slf4j:slf4j-api")
     implementation("org.tukaani:xz:1.12")
