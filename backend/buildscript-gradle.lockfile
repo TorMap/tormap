@@ -2,10 +2,10 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 com.fasterxml.jackson.core:jackson-annotations:2.23=classpath
-com.fasterxml.jackson.core:jackson-core:2.23.0=classpath
-com.fasterxml.jackson.core:jackson-databind:2.23.0=classpath
-com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.0=classpath
-com.fasterxml.jackson:jackson-bom:2.23.0=classpath
+com.fasterxml.jackson.core:jackson-core:2.23.1=classpath
+com.fasterxml.jackson.core:jackson-databind:2.23.1=classpath
+com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.1=classpath
+com.fasterxml.jackson:jackson-bom:2.23.1=classpath
 com.google.auth:google-auth-library-credentials:1.10.0=classpath
 com.google.auth:google-auth-library-oauth2-http:1.10.0=classpath
 com.google.auto.value:auto-value-annotations:1.9=classpath
