@@ -83,9 +83,9 @@ dependencies {
     // Only for local development (bootRun) and tests, so it is not in the production image (Jib uses runtimeClasspath).
     // The controllers only need the annotations at compile time; without springdoc they are ignored at runtime.
     // Keep the three versions equal. Inline literals, so CI's OpenSourceMalware check sees version changes.
-    compileOnly("org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.1")
-    developmentOnly("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
-    testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
+    compileOnly("org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0")
+    developmentOnly("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
+    testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
 
     // Serialization
     implementation("tools.jackson.module:jackson-module-kotlin")
@@ -129,7 +129,7 @@ dependencies {
     implementation("com.fasterxml.jackson.core:jackson-core:2.23.0")
     // SLF4J 2 (Boot-managed): required by Logback 1.5; compatible with metrics-lib
     implementation("org.slf4j:slf4j-api")
-    implementation("org.tukaani:xz:1.12")
+    implementation("org.tukaani:xz:1.13")
 
     // Testing JUnit and Kotest (https://kotest.io/)
     testImplementation("org.springframework.boot:spring-boot-starter-test")
