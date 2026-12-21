@@ -32,7 +32,7 @@ plugins {
     kotlin("plugin.jpa") version "2.4.21"
 
     // Spring https://spring.io/projects/spring-boot
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
 
     // Build and push docker images
@@ -63,9 +63,9 @@ tasks.register("resolveAndLockAll") {
 // Overrides of Spring Boot managed versions to pick up security fixes ahead of a Boot release (reported by Snyk).
 // Remove an override once the Boot-managed version is at or above it.
 // Jackson 2 (com.fasterxml.jackson), keep in sync with the pins for metrics-lib below
-extra["jackson-2-bom.version"] = "2.23.0"
+extra["jackson-2-bom.version"] = "2.23.1"
 // Tomcat (Spring Boot 4.2.0 manages 11.0.27)
-extra["tomcat.version"] = "11.0.29"
+extra["tomcat.version"] = "11.0.30"
 
 dependencies {
     // Kotlin
