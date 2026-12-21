@@ -41,7 +41,7 @@ jobs:
       # Jib builds multi-platform images only into a registry, so it gets one inside this job. Its storage is handed on
       # to the publish job, because a Docker manifest list can't be exported to an archive without changing its digest.
       registry:
-        image: registry:3.1.3@sha256:29172d09b5bc18e830ee72cb587f969766f6305b479daacab52575e1bbc27469
+        image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
         ports:
           - 5000:5000
         volumes:
@@ -140,7 +140,7 @@ jobs:
           mkdir registry-data
           sudo tar -C registry-data -xf backend-image-registry.tar
           docker run -d --name registry -p 5000:5000 -v "$PWD/registry-data:/var/lib/registry" \
-            registry:3.1.3@sha256:29172d09b5bc18e830ee72cb587f969766f6305b479daacab52575e1bbc27469
+            registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
           for _ in $(seq 1 30); do
             curl -sf -o /dev/null http://localhost:5000/v2/ && exit 0
             sleep 1
