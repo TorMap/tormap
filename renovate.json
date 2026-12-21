@@ -21,6 +21,30 @@
     },
     {
       "customType": "regex",
+      "description": "Tomcat override of the Spring Boot managed version (extra[\"tomcat.version\"] in backend/build.gradle.kts), which the Gradle manager does not detect. Without it the override stays behind and holds back the Tomcat a newer Boot manages",
+      "managerFilePatterns": [
+        "/^backend/build\\.gradle\\.kts$/"
+      ],
+      "matchStrings": [
+        "extra\\[\"tomcat\\.version\"\\] = \"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "org.apache.tomcat.embed:tomcat-embed-core",
+      "datasourceTemplate": "maven"
+    },
+    {
+      "customType": "regex",
+      "description": "Jackson 2 override of the Spring Boot managed version (extra[\"jackson-2-bom.version\"] in backend/build.gradle.kts), which the Gradle manager does not detect. It must stay in sync with the Jackson pins for metrics-lib",
+      "managerFilePatterns": [
+        "/^backend/build\\.gradle\\.kts$/"
+      ],
+      "matchStrings": [
+        "extra\\[\"jackson-2-bom\\.version\"\\] = \"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "com.fasterxml.jackson:jackson-bom",
+      "datasourceTemplate": "maven"
+    },
+    {
+      "customType": "regex",
       "description": "IP lookup databases, released monthly in TorMap/ip-lookup-data and downloaded by the backend build",
       "managerFilePatterns": [
         "/^backend/gradle\\.properties$/"
@@ -81,6 +105,16 @@
         "/^org\\.jetbrains\\.kotlin[.:]/"
       ],
       "allowedVersions": "<2.5.0"
+    },
+    {
+      "description": "Spring Boot 4 supports Tomcat 11 only, so the Tomcat override in backend/build.gradle.kts stays on 11.x",
+      "matchDepNames": [
+        "org.apache.tomcat.embed:tomcat-embed-core"
+      ],
+      "matchFileNames": [
+        "backend/build.gradle.kts"
+      ],
+      "allowedVersions": "<12"
     },
     {
       "description": "Group MUI major updates",
