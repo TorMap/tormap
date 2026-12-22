@@ -100,7 +100,7 @@ jobs:
         run: >
           docker run --rm --network host --env SYFT_REGISTRY_INSECURE_USE_HTTP
           --volume "$PWD:/work" --workdir /work
-          anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+          anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03
           registry:localhost:5000/tormap/backend:build --platform linux/amd64
           --output cyclonedx-json=backend-sbom.cdx.json
 

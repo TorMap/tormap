@@ -46,8 +46,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     // Testing with Kotest (https://kotest.io/), same version as the backend
-    testImplementation("io.kotest:kotest-runner-junit5:6.2.7")
-    testImplementation("io.kotest:kotest-assertions-core:6.2.7")
+    testImplementation("io.kotest:kotest-runner-junit5:6.3.0")
+    testImplementation("io.kotest:kotest-assertions-core:6.3.0")
 }
 
 kotlin {
