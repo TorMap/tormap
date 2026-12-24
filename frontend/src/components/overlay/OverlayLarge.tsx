@@ -7,6 +7,7 @@ import {DateSlider} from "../date/DateSlider";
 import {PlaybackControls} from "../date/PlaybackControls";
 import {RelayCountTimeline} from "../date/RelayCountTimeline";
 import {ResponsiveDatePicker} from "../date/ResponsiveDatePicker";
+import {TrafficAnimationHint} from "../leaflet/TrafficAnimationHint";
 
 /**
  * A component wrapping all UI elements for devices with large screen sizes
@@ -30,6 +31,10 @@ export const OverlayLarge: FunctionComponent = () => {
                 <Box sx={{flex: 1, minWidth: 0}}>
                     <RelayCountTimeline/>
                     <DateSlider/>
+                </Box>
+                {/* Centered above the timeline and outside its layout, so the timeline keeps its width */}
+                <Box sx={{position: "absolute", bottom: "100%", left: "50%", transform: "translateX(-50%)", mb: 1}}>
+                    <TrafficAnimationHint/>
                 </Box>
             </Box>
             <ResponsiveDatePicker largeScreen={true}/>
