@@ -69,7 +69,13 @@ const maxCachedPeriods = 60
 // The latest period grows during the day
 const maxAgeMillis = 30 * 60 * 1000
 
+// The video asks for the upcoming periods on every animation frame, so a failed one is only requested again after a
+// while. Otherwise every visitor who plays the timeline would send requests nonstop to a backend that is busy or down.
+const retryDelayMillis = 5000
+
 const entries = new Map<string, Entry>()
+// When the last request of a period failed
+const failedAt = new Map<string, number>()
 
 const freshEntry = (key: string): Entry | undefined => {
     const entry = entries.get(key)
@@ -112,9 +118,11 @@ export function loadTimelineFrames(key: string): Promise<TimelineFrames> {
         if (!data || !Array.isArray(data.types) || !Array.isArray(data.frames)) throw new Error(`Unexpected timeline of ${key}`)
         const loaded = toFrames(key, data)
         entry.loaded = loaded
+        failedAt.delete(key)
         return loaded
     }).catch((error: unknown) => {
         if (entries.get(key) === entry) entries.delete(key)
+        failedAt.set(key, Date.now())
         throw error
     })
     entries.set(key, entry)
@@ -125,9 +133,12 @@ export function loadTimelineFrames(key: string): Promise<TimelineFrames> {
 }
 
 /**
- * Starts loading a period in the background, without reporting failures
+ * Starts loading a period in the background, without reporting failures. Does nothing for a few seconds after a failed
+ * request of the period, so it can be called on every animation frame.
  */
 export function preloadTimelineFrames(key: string): void {
+    const lastFailure = failedAt.get(key)
+    if (lastFailure !== undefined && Date.now() - lastFailure < retryDelayMillis) return
     loadTimelineFrames(key).catch(() => undefined)
 }
 
@@ -141,4 +152,5 @@ export const loadedTimelineFrames = (key: string): TimelineFrames | undefined =>
  */
 export function clearTimelineFrames(): void {
     entries.clear()
+    failedAt.clear()
 }

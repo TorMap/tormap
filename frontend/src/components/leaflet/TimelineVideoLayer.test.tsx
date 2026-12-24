@@ -167,6 +167,25 @@ describe("TimelineVideoLayer", () => {
         await pauseButton().click()
     })
 
+    it("waits before it requests frames again that failed to load", async () => {
+        mockTimeline()
+        let february: unknown = reply(503)
+        mockBackend.onGet("/v1/timeline/day/2024-02", () => february)
+        await renderWithProviders(<Harness startDay={"2024-01-15"}/>)
+        await playButton().click()
+
+        // The video waits at the last day of January, without sending a request per animation frame
+        await expect.element(pauseButton()).toHaveAttribute("aria-busy", "true")
+        const februaryRequests = () => mockBackend.requested.filter(url => url === "GET /v1/timeline/day/2024-02").length
+        await new Promise(resolve => setTimeout(resolve, 500))
+        expect(februaryRequests()).toBe(1)
+
+        // Goes on once a later attempt succeeds
+        february = framesOf("day", "2024-02")
+        await expect.poll(() => playbackDay().element().textContent, {timeout: 8000}).toMatch(/^2024-02-/)
+        expect(februaryRequests()).toBe(2)
+    }, 15_000)
+
     it("plays day by day if the backend has no timeline frames", async () => {
         mockTimeline()
         mockBackend.onGet(/^\/v1\/timeline\//, reply(404))
