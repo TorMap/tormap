@@ -4,9 +4,8 @@ import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.tormap.adapter.dto.v1.RelaySearchV1Dto
+import org.tormap.util.ConcurrencyGate
 import java.sql.SQLException
-import java.util.concurrent.Semaphore
-import java.util.concurrent.TimeUnit
 
 /**
  * Runs relay searches across all months. Searches are not cached, as their parameters are free, so only a few may run
@@ -16,21 +15,24 @@ import java.util.concurrent.TimeUnit
 class RelaySearchService(private val relaySearchRepository: RelaySearchRepository) {
     companion object {
         const val MAX_CONCURRENT_SEARCHES = 4
-        private const val WAIT_FOR_SEARCH_SECONDS = 2L
+        private const val WAIT_FOR_SEARCH_MILLIS = 2_000L
         private const val QUERY_CANCELED_SQL_STATE = "57014"
     }
 
-    private val searches = Semaphore(MAX_CONCURRENT_SEARCHES)
+    private val searches =
+        ConcurrencyGate(MAX_CONCURRENT_SEARCHES, ConcurrencyGate.DEFAULT_MAX_WAITING, WAIT_FOR_SEARCH_MILLIS)
 
     fun search(query: RelaySearchQuery): RelaySearchV1Dto {
-        if (!searches.tryAcquire(WAIT_FOR_SEARCH_SECONDS, TimeUnit.SECONDS)) {
-            throw RelaySearchRejectedException(
-                HttpStatus.TOO_MANY_REQUESTS,
-                "Too many searches at once. Try again later.",
-            )
-        }
         val relays = try {
-            relaySearchRepository.search(query)
+            searches.run(
+                busy = {
+                    RelaySearchRejectedException(
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "Too many searches at once. Try again later.",
+                    )
+                },
+                block = { relaySearchRepository.search(query) },
+            )
         } catch (exception: DataAccessException) {
             if ((exception.mostSpecificCause as? SQLException)?.sqlState == QUERY_CANCELED_SQL_STATE) {
                 throw RelaySearchRejectedException(
@@ -39,8 +41,6 @@ class RelaySearchService(private val relaySearchRepository: RelaySearchRepositor
                 )
             }
             throw exception
-        } finally {
-            searches.release()
         }
         return RelaySearchV1Dto(
             relays = relays.take(query.limit),
