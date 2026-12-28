@@ -33,11 +33,10 @@ import org.tormap.lite.Ranking
 import org.tormap.lite.RankingRow
 import org.tormap.service.RelayDetailsQueryService
 import org.tormap.service.RelayEventService
+import org.tormap.util.ConcurrencyGate
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.concurrent.Semaphore
-import java.util.concurrent.TimeUnit
 
 /**
  * TorMap Lite: the map as server-rendered HTML and PNG for browsers without JavaScript (e.g. Tor Browser "Safest").
@@ -71,7 +70,11 @@ class LiteController(
     private val mapImageCache: Cache = requireNotNull(cacheManager.getCache(CacheConfig.LITE_MAP_IMAGES))
 
     // Rendering takes CPU time, so only a few images are rendered at once and further requests wait briefly
-    private val renderPermits = Semaphore(maxOf(1, Runtime.getRuntime().availableProcessors() / 2))
+    private val renders = ConcurrencyGate(
+        permits = maxOf(1, Runtime.getRuntime().availableProcessors() / 2),
+        maxWaiting = ConcurrencyGate.DEFAULT_MAX_WAITING,
+        waitMillis = RENDER_WAIT_MILLIS,
+    )
 
     @GetMapping("/lite")
     fun redirectToPage(): ResponseEntity<Void> =
@@ -271,19 +274,15 @@ class LiteController(
         throw exception.cause as? ResponseStatusException ?: exception
     }
 
-    private fun <T> withRenderPermit(render: () -> T): T {
-        if (!renderPermits.tryAcquire(RENDER_WAIT_SECONDS, TimeUnit.SECONDS)) {
-            throw ResponseStatusException(
+    private fun <T> withRenderPermit(render: () -> T): T = renders.run(
+        busy = {
+            ResponseStatusException(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 "Too many map images are being drawn. Please try again.",
             )
-        }
-        try {
-            return render()
-        } finally {
-            renderPermits.release()
-        }
-    }
+        },
+        block = render,
+    )
 
     private fun timeline(days: List<LocalDate>) = LiteTimeline(days, relayStatisticsController.getDailyCounts())
 
@@ -377,7 +376,7 @@ class LiteController(
     companion object {
         private const val PAN_FRACTION = 0.5
         private const val RANKING_SIZE = 10
-        private const val RENDER_WAIT_SECONDS = 5L
+        private const val RENDER_WAIT_MILLIS = 5_000L
         private const val ROBOTS_HEADER = "X-Robots-Tag"
         private const val NOT_INDEXED = "noindex, nofollow"
 
