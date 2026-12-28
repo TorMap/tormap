@@ -8,7 +8,6 @@ import {useDate} from "../../context/date-context";
 import {preloadDayRelays} from "../../util/day-relays";
 import {nextPlaybackSpeed, playbackStepOf, upcomingPlaybackDays} from "../../util/playback";
 import {preloadTimelineFrames, timelinePeriodOf} from "../../util/timeline-frames";
-import {TrafficAnimationHint} from "../leaflet/TrafficAnimationHint";
 import {DayChipPicker} from "./DayChipPicker";
 import {playbackBufferingAtom, playbackDayAtom, playbackSpeedAtom, playingAtom} from "./playback-atoms";
 
@@ -87,8 +86,6 @@ export const PlaybackControls: FunctionComponent<Props> = ({showDay = false}) =>
             {showDay && selectedDate ? (
                 <DayChipPicker shownDay={playbackDay ?? selectedDate}/>
             ) : null}
-            {/* Small screens have no room in this row, they show the hint above it */}
-            {!showDay && <TrafficAnimationHint/>}
         </Box>
     )
 }

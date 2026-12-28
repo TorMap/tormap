@@ -173,8 +173,9 @@ export const AppSettings: FunctionComponent<Props> = ({elevation = 24}) => {
                 variant="contained"
                 startIcon={<SearchIcon/>}
                 fullWidth={true}
-                // Left aligned, so the shortcut hint can sit at the right edge like in a search field
-                sx={{mb: "16px", justifyContent: "flex-start"}}
+                // Left aligned, so the shortcut hint can sit at the right edge like in a search field. Not in capitals,
+                // so the text fits next to it on one line, also with more than 10 000 relays.
+                sx={{mb: "16px", justifyContent: "flex-start", textTransform: "none", whiteSpace: "nowrap"}}
                 aria-keyshortcuts={`${ariaKeyShortcuts} /`}
                 onClick={() => openRelaySearch({relays: filteredRelays})}
             >
